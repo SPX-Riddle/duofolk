@@ -21,7 +21,7 @@
     "@tanstack/react-virtual": "^3.14.25",
     "emojibase-data": "^18.0.0",
     "highlight.js": "^11.12.0",
-    "i18next": "^25.10.10",
+    "i18next": "^27.2.10",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-i18next": "^16.6.6",
