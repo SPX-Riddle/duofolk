@@ -61,32 +61,28 @@ public class SmtpMailSender implements MailDelivery {
     }
 
     private static String chineseText(boolean reset, String code) {
-        return """
-                %s
-
-                验证码：%s
-                10 分钟内有效，请勿向他人泄露。
-                %s
-                """.formatted(
-                        reset ? "你正在找回 duofolk 账号的密码。" : "你正在注册 duofolk 账号。",
-                        code,
-                        reset ? "如果你没有发起此操作，请忽略此邮件。" : "如果这不是你的操作，请忽略此邮件。");
+        return String.join(
+                "\n",
+                reset ? "你正在找回 duofolk 账号的密码。" : "你正在注册 duofolk 账号。",
+                "",
+                "验证码：" + code,
+                "10 分钟内有效，请勿向他人泄露。",
+                reset ? "如果你没有发起此操作，请忽略此邮件。" : "如果这不是你的操作，请忽略此邮件。",
+                "");
     }
 
     private static String englishText(boolean reset, String code) {
-        return """
-                %s
-
-                Verification code: %s
-                It expires in 10 minutes. Do not share it with anyone.
-                %s
-                """.formatted(
-                        reset
-                                ? "You requested to reset the password for your duofolk account."
-                                : "You are registering a duofolk account.",
-                        code,
-                        reset
-                                ? "If you did not request this change, ignore this email."
-                                : "If this was not you, ignore this email.");
+        return String.join(
+                "\n",
+                reset
+                        ? "You requested to reset the password for your duofolk account."
+                        : "You are registering a duofolk account.",
+                "",
+                "Verification code: " + code,
+                "It expires in 10 minutes. Do not share it with anyone.",
+                reset
+                        ? "If you did not request this change, ignore this email."
+                        : "If this was not you, ignore this email.",
+                "");
     }
 }

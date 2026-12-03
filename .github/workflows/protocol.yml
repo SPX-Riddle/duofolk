@@ -1,6 +1,7 @@
 name: protocol
 on:
   push:
+    branches: [main]
     paths: ['protocol/**', '.github/workflows/protocol.yml']
   pull_request:
     paths: ['protocol/**', '.github/workflows/protocol.yml']

@@ -2,6 +2,7 @@ name: connector
 
 on:
   push:
+    branches: [main]
     paths:
       - "connector/**"
       - ".github/workflows/connector.yml"
