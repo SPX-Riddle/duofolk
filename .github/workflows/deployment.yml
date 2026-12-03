@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with: { go-version-file: connector/go.mod, cache-dependency-path: connector/go.sum }
       - run: node --test web/docker/*.test.mjs
       - run: go -C connector test ./tools/release

@@ -15,7 +15,7 @@ jobs:
       # Formatting (Spotless), Checkstyle, SpotBugs, unit and Testcontainers integration tests,
       # dependency convergence and the license allowlist.
       - run: ./server/mvnw -B -ntp -f server/pom.xml verify
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with: { go-version: '1.25.x', cache: false }
       - name: Scan server dependencies for known vulnerabilities
         run: |
