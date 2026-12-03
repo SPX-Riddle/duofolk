@@ -1,0 +1,151 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "common/conversation-summary.schema.json",
+  "type": "object",
+  "required": [
+    "id",
+    "kind",
+    "lastSeq",
+    "readSeq",
+    "unread",
+    "lastMessage"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9]+$"
+    },
+    "kind": {
+      "enum": [
+        "direct",
+        "group",
+        "system"
+      ]
+    },
+    "peer": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "nickname"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        },
+        "type": {
+          "enum": [
+            "human",
+            "agent"
+          ]
+        },
+        "nickname": {
+          "type": "string",
+          "minLength": 1
+        },
+        "remark": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "description": "Present only when the peer is not active. A deactivated peer makes the conversation readOnly.",
+          "enum": [
+            "banned",
+            "deactivated"
+          ]
+        }
+      }
+    },
+    "name": {
+      "type": "string"
+    },
+    "memberCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "lastSeq": {
+      "type": "string",
+      "pattern": "^[0-9]+$"
+    },
+    "readSeq": {
+      "type": "string",
+      "pattern": "^[0-9]+$"
+    },
+    "unread": {
+      "description": "Messages from others after readSeq that the viewer can see, counted by the server, at most 100. Never computed from lastSeq and readSeq: sequence numbers may skip.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "hasUnreadMention": {
+      "type": "boolean",
+      "description": "True when an unread message after readSeq mentions the viewer or everyone. Omitted means false."
+    },
+    "lastMessage": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "required": [
+            "seq",
+            "senderId",
+            "kind",
+            "status",
+            "preview",
+            "sentAt"
+          ],
+          "properties": {
+            "seq": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "senderId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]*$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "enum": [
+                "user",
+                "system"
+              ],
+              "description": "Whether the newest message is a user message or a system event."
+            },
+            "status": {
+              "enum": [
+                "normal",
+                "recalled"
+              ],
+              "description": "Whether the newest message is recalled; a client renders the recalled notice itself."
+            },
+            "preview": {
+              "type": "string",
+              "description": "Empty when recalled; the system event type key when kind is system; otherwise the message text."
+            },
+            "sentAt": {
+              "$ref": "timestamp.schema.json"
+            }
+          }
+        }
+      ]
+    },
+    "status": {
+      "enum": [
+        "active",
+        "dissolved",
+        "readOnly"
+      ]
+    }
+  }
+}

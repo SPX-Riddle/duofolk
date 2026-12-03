@@ -1,0 +1,128 @@
+.details-member-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.details-member-tile {
+  position: relative;
+  min-width: 0;
+}
+.details-member-open {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.details-member-open > :global(.avatar) {
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  font-size: 15px;
+}
+.details-member-open > :global(.avatar) img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.details-member-caption {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.details-tile-badges {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  max-width: 100%;
+  height: 16px;
+}
+.details-tile-badges :global(.ai-badge),
+.details-owner-tag {
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: 9px;
+  line-height: 16px;
+}
+.details-owner-tag {
+  background: var(--field);
+  color: var(--accent-text);
+}
+.details-self {
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 16px;
+}
+.details-kick {
+  position: absolute;
+  top: -6px;
+  right: -1px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: var(--danger-bg);
+  color: var(--danger);
+  opacity: 0;
+  pointer-events: none;
+}
+.details-kick svg {
+  width: 13px;
+  height: 13px;
+}
+.details-member-tile:hover .details-kick,
+.details-member-tile:focus-within .details-kick {
+  opacity: 1;
+  pointer-events: auto;
+}
+.details-invite-avatar {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border: 1px dashed var(--line);
+  border-radius: 50%;
+  background: var(--surface-subtle);
+  color: var(--ink-secondary);
+}
+.details-invite-avatar svg {
+  width: 18px;
+  height: 18px;
+}
+@media (pointer: coarse) {
+  .details-kick {
+    width: 32px;
+    height: 32px;
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .details-member-grid {
+    gap: 22px 12px;
+  }
+}
+@media (max-width: 767px) {
+  .details-kick {
+    right: 0;
+    width: 30px;
+    height: 30px;
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .details-member-grid {
+    gap: 18px 10px;
+  }
+}

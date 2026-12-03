@@ -1,0 +1,19 @@
+.notice-outcome {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--success-bg);
+  color: var(--success);
+  font-size: 12px;
+  font-weight: 500;
+}
+.notice-outcome:global(.muted) {
+  background: var(--field);
+  color: var(--muted);
+}
+.notice-outcome svg {
+  width: 13px;
+  height: 13px;
+}

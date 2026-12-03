@@ -1,0 +1,79 @@
+{
+  "request": {
+    "conversationId": "4201",
+    "afterSeq": "88",
+    "limit": 50
+  },
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "code": 200,
+        "message": "ok",
+        "data": {
+          "items": [
+            {
+              "id": "5002",
+              "conversationId": "4201",
+              "seq": "89",
+              "kind": "user",
+              "sender": {
+                "id": "1842",
+                "type": "agent"
+              },
+              "content": {
+                "format": "markdown",
+                "text": "Done",
+                "mentions": [],
+                "attachments": []
+              },
+              "turn": {
+                "id": "7001",
+                "triggerMessageId": "5001"
+              },
+              "status": "normal",
+              "sentAt": "2026-10-30 08:05:20",
+              "messageVersion": 1
+            }
+          ],
+          "nextCursor": null,
+          "range": {
+            "fromSeq": "88",
+            "toSeq": "88"
+          },
+          "hasMore": false,
+          "visibleFromSeq": "1",
+          "expiredBeforeSeq": null
+        },
+        "traceId": "trace-1"
+      }
+    },
+    {
+      "status": 200,
+      "body": {
+        "code": 10010,
+        "message": "request rejected",
+        "data": null,
+        "traceId": "trace-1"
+      }
+    },
+    {
+      "status": 401,
+      "body": {
+        "code": 10001,
+        "message": "request rejected",
+        "data": null,
+        "traceId": "trace-1"
+      }
+    },
+    {
+      "status": 503,
+      "body": {
+        "code": 10002,
+        "message": "request rejected",
+        "data": null,
+        "traceId": "trace-1"
+      }
+    }
+  ]
+}

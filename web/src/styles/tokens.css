@@ -1,0 +1,102 @@
+@layer base {
+  :root {
+    color-scheme: light;
+    font-family:
+      Inter,
+      -apple-system,
+      'PingFang SC',
+      'Microsoft YaHei',
+      system-ui,
+      sans-serif;
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    color: var(--ink);
+    background: var(--page-bg);
+  }
+}
+
+/* Glacier blue design system. Keep visual values here instead of hard-coding them in features. */
+:root {
+  --page-bg: #eef2f7;
+  /* Custom properties cannot define themselves; a self-reference is invalid at computed-value time. */
+  --page-glow-primary: #dce8fd;
+  --page-glow-secondary: #e1eefa;
+  --surface: #fff;
+  --surface-subtle: #f8fafd;
+  --line: #e4eaf2;
+  --line-strong: #d5deea;
+  --ink: #0b1b33;
+  --ink-secondary: #3e4c63;
+  --muted: #8592a6;
+  --primary: #2c6bed;
+  --primary-hover: #225edb;
+  --primary-soft: #e6eefd;
+  --primary-contrast: #fff;
+  --accent-text: #1f57cc;
+  --hover: #f2f5fa;
+  --selected: #eaf1fe;
+  --field: #f2f5f9;
+  --field-focus: #fff;
+  --bubble-other: #f2f5f9;
+  --bubble-other-ink: #0b1b33;
+  --bubble-own: #d9e6fd;
+  --bubble-own-ink: var(--ink);
+  --ai-bg: #e6eefd;
+  --ai-ink: #1f57cc;
+  --avatar-human-start: #8ea6c8;
+  --avatar-human-end: #b9c9df;
+  --avatar-agent-start: #0b1b33;
+  --avatar-agent-end: #24457a;
+  --avatar-agent-ink: #7dd3fc;
+  --avatar-agent-radius: 50%;
+  --turn-bg: #f8fafd;
+  --turn-border: #e4eaf2;
+  --composer-border: #e1e7ef;
+  --danger: #c4322b;
+  --danger-bg: #fdeeee;
+  --danger-border: #e3b9b3;
+  --warning: #9a5b00;
+  --warning-bg: #fff6e5;
+  --success: #1a7f4b;
+  --success-bg: #e7f6ee;
+  --online: #1f9d55;
+  --disabled-bg: #eef1f5;
+  --disabled-ink: #8592a6;
+  --focus-ring: #2c6bed;
+  --overlay: rgba(11, 27, 51, 0.28);
+  --quote-bg: #f5f8fd;
+  --quote-border: #c6d4ea;
+  --selection-bg: rgba(44, 107, 237, 0.4);
+  --primary-softest: #f3f8ff;
+  --reaction-bg: #eaf1fe;
+  --reaction-border: #b8cff5;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+  /* Times and small labels such as the AI tag. */
+  --font-meta: var(--font-mono);
+  --radius-card: 18px;
+  --radius-dialog: 20px;
+  --radius-bubble: 16px;
+  --radius-input: 12px;
+  --radius-control: 10px;
+  --card-gap: 12px;
+  /* Pages fill the viewport up to a 16-inch MacBook Pro width, then centre on the page background. */
+  --page-max: 1728px;
+  /* Full-viewport sign-in backdrop whose glow follows the centred page column, so wide screens show no seam. */
+  --page-glow-background:
+    radial-gradient(
+      900px 520px at calc(50% - min(50%, var(--page-max) / 2) + min(100%, var(--page-max)) * 0.12)
+        8%,
+      var(--page-glow-primary),
+      transparent 62%
+    ),
+    radial-gradient(
+      800px 480px at calc(50% - min(50%, var(--page-max) / 2) + min(100%, var(--page-max)) * 0.95)
+        95%,
+      var(--page-glow-secondary),
+      transparent 60%
+    ),
+    var(--page-bg);
+  --shadow-card: 0 1px 2px rgba(20, 20, 10, 0.04), 0 8px 24px rgba(20, 20, 10, 0.05);
+  --shadow-raised: 0 1px 2px rgba(11, 27, 51, 0.04), 0 18px 44px rgba(11, 27, 51, 0.08);
+  --shadow-popover: 0 16px 48px rgba(11, 27, 51, 0.2);
+}

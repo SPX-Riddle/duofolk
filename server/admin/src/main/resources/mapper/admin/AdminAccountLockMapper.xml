@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.admin.mapper.AdminAccountLockMapper">
+    <!-- The single-row administration lock held for the duration of an account mutation. -->
+    <select id="lockSingleton" resultType="java.lang.Integer">
+        SELECT id FROM admin_account_lock WHERE id = 1 FOR UPDATE
+    </select>
+</mapper>

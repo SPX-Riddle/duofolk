@@ -1,0 +1,38 @@
+.jump-pills {
+  position: absolute;
+  top: 12px;
+  right: 18px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+.jump-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 5px 12px 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 4px 14px #1f3a5e14;
+  color: var(--accent-text);
+  font-size: 12px;
+  font-weight: 500;
+}
+.jump-pill:hover {
+  background: var(--primary-softest);
+}
+.jump-pill svg {
+  width: 14px;
+  height: 14px;
+}
+.jump-pill:global(.mention) {
+  border-color: var(--danger-border);
+  color: var(--danger);
+}
+.jump-pill:global(.mention):hover {
+  background: var(--danger-bg);
+}

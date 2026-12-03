@@ -1,0 +1,62 @@
+{
+  "request": {
+    "code": "dfc_example",
+    "installId": "install-1",
+    "runtime": "codex",
+    "connector": {
+      "version": "0.0.1",
+      "os": "darwin",
+      "arch": "arm64"
+    }
+  },
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "code": 200,
+        "message": "ok",
+        "data": {
+          "agent": {
+            "id": "1842",
+            "nickname": "Alice's codex"
+          },
+          "owner": {
+            "id": "901",
+            "nickname": "Alice"
+          },
+          "credential": "dfa_1842_example",
+          "operationId": "onboard-1",
+          "replayed": false
+        },
+        "traceId": "trace-1"
+      }
+    },
+    {
+      "status": 200,
+      "body": {
+        "code": 10010,
+        "message": "request rejected",
+        "data": null,
+        "traceId": "trace-1"
+      }
+    },
+    {
+      "status": 401,
+      "body": {
+        "code": 10001,
+        "message": "request rejected",
+        "data": null,
+        "traceId": "trace-1"
+      }
+    },
+    {
+      "status": 503,
+      "body": {
+        "code": 10002,
+        "message": "request rejected",
+        "data": null,
+        "traceId": "trace-1"
+      }
+    }
+  ]
+}

@@ -1,0 +1,170 @@
+@layer components {
+  .quiet {
+    border: 0;
+    background: transparent;
+    color: var(--ink-secondary);
+    padding: 7px;
+  }
+}
+.agent-guide-overlay {
+  position: fixed;
+  z-index: 60;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(40, 59, 51, 0.18);
+}
+.agent-guide {
+  width: min(660px, 100%);
+  max-height: min(720px, calc(100dvh - 40px));
+  overflow: auto;
+  padding: 28px;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: var(--shadow-popover);
+}
+.agent-guide button {
+  white-space: nowrap;
+}
+.agent-guide header {
+  display: grid;
+  grid-template-columns: 32px 1fr 32px;
+  align-items: center;
+  gap: 8px;
+}
+.agent-guide header h2 {
+  margin: 0;
+  text-align: center;
+  font-size: 20px;
+  font-weight: 600;
+}
+.agent-guide header .quiet {
+  padding: 4px;
+  font-size: 18px;
+}
+.agent-guide > p {
+  margin: 22px 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.8;
+}
+.agent-instruction {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 5px;
+  border-radius: 10px;
+  background: var(--hover);
+}
+.agent-instruction input {
+  min-width: 0;
+  overflow: hidden;
+  padding: 10px;
+  border: 0;
+  background: transparent;
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+}
+.agent-instruction button {
+  min-height: 38px;
+  padding: 0 13px;
+  color: var(--primary);
+  background: var(--selected);
+}
+.agent-guide small {
+  display: block;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.agent-guide-hint {
+  margin: 18px 0 0 !important;
+  font-size: 12px !important;
+}
+.agent-guide-expired {
+  padding: 18px 0;
+  color: var(--muted);
+}
+.agent-guide-expired p {
+  margin-bottom: 14px;
+}
+@media (max-width: 767px) {
+  .agent-guide-overlay {
+    padding: 0;
+  }
+  .agent-guide {
+    width: 100%;
+    max-height: 100dvh;
+    min-height: 100dvh;
+    border-radius: 0;
+    padding: 22px 18px;
+  }
+}
+.agent-guide {
+  position: fixed;
+  z-index: 61;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+.agent-guide header {
+  grid-template-columns: 1fr 32px;
+}
+.agent-guide header h2 {
+  text-align: left;
+}
+.guide-back {
+  display: none;
+}
+.agent-instruction:focus-within {
+  outline: 1px solid var(--primary);
+}
+.agent-instruction input:focus {
+  outline: none;
+}
+@media (max-width: 767px) {
+  .agent-guide {
+    top: 0;
+    left: 0;
+    transform: none;
+  }
+  .guide-back {
+    display: block;
+  }
+  .guide-close {
+    display: none;
+  }
+  .agent-guide header {
+    grid-template-columns: 32px 1fr;
+  }
+}
+.agent-guide {
+  padding: 22px 24px;
+}
+.agent-guide header h2 {
+  font-size: 17px;
+}
+.agent-guide > p {
+  margin: 14px 0 13px;
+  font-size: 13px;
+  line-height: 1.85;
+}
+.agent-guide-hint {
+  margin-top: 14px !important;
+}
+.agent-guide-supported {
+  margin: -6px 0 13px !important;
+  font-size: 12px !important;
+  line-height: 1.7 !important;
+}
+@media (max-width: 767px) {
+  .agent-guide {
+    padding: 22px 18px;
+  }
+}
+.agent-instruction:focus-within {
+  outline: none;
+  border-color: var(--primary);
+}

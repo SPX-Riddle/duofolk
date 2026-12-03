@@ -1,0 +1,8 @@
+{
+  "type": "error",
+  "replyTo": "sync-1",
+  "data": {
+    "code": 10002,
+    "message": "authentication temporarily unavailable"
+  }
+}

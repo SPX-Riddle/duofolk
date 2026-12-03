@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "web/v1/sync-inbox.schema.json",
+  "type": "object",
+  "required": [
+    "type",
+    "id",
+    "data"
+  ],
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "syncInbox"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "replyTo": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "seq": {
+      "type": "string",
+      "pattern": "^[0-9]+$"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "afterSeq"
+      ],
+      "properties": {
+        "afterSeq": {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        }
+      }
+    }
+  }
+}

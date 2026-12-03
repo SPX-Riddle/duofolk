@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.common.data.mapper.WorkerLeaseMapper">
+    <!-- Upsert locks even a newly allocated slot; a missing-row SELECT alone cannot serialize contenders. -->
+    <insert id="ensure">
+        INSERT INTO worker_lease(worker_id, owner_id, lease_until, updated_at)
+        VALUES (#{workerId}, '', #{expired}, #{now})
+        ON DUPLICATE KEY UPDATE worker_id = worker_id
+    </insert>
+
+    <select id="lock" resultType="com.duofolk.common.data.entity.WorkerLeaseDO">
+        SELECT worker_id, owner_id, lease_until, updated_at FROM worker_lease WHERE worker_id = #{workerId} FOR UPDATE
+    </select>
+
+    <update id="assign">
+        UPDATE worker_lease SET owner_id = #{ownerId}, lease_until = #{leaseUntil}, updated_at = #{now}
+        WHERE worker_id = #{workerId}
+    </update>
+
+    <!-- Conditional: only the current owner renews an unexpired lease. -->
+    <update id="renew">
+        UPDATE worker_lease SET lease_until = #{leaseUntil}, updated_at = #{now}
+        WHERE worker_id = #{workerId} AND owner_id = #{ownerId} AND lease_until &gt; #{now}
+    </update>
+</mapper>

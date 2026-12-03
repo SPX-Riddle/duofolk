@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.chat.search.mapper.MessageSearchSyncMapper">
+    <sql id="keys">
+        <foreach collection="keys" item="k" open="(" separator="," close=")">(#{k.conversationId}, #{k.id})</foreach>
+    </sql>
+
+    <select id="listMessages" resultType="com.duofolk.chat.messaging.entity.MessageDO">
+        SELECT conversation_id, id, seq, kind, content, status, message_version, sent_at FROM message
+        WHERE (conversation_id, id) IN <include refid="keys"/>
+    </select>
+
+    <select id="listAttachmentNames" resultType="com.duofolk.chat.messaging.entity.MessageAttachmentDO">
+        SELECT conversation_id, message_id, name FROM message_attachment
+        WHERE (conversation_id, message_id) IN <include refid="keys"/>
+        ORDER BY conversation_id, message_id, id
+    </select>
+
+    <select id="listViewers" resultType="com.duofolk.chat.conversation.entity.ConversationMemberDO">
+        SELECT conversation_id, user_id, visible_from_seq FROM conversation_member WHERE conversation_id IN
+        <foreach collection="conversationIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <update id="completeAll">
+        UPDATE message_index_task SET state = IF(version &lt;=
+            <foreach collection="tasks" item="t" open="CASE" separator=" " close=" END">
+                WHEN conversation_id = #{t.conversationId} AND message_id = #{t.messageId} THEN #{t.version}
+            </foreach>, 'completed', state)
+        WHERE (conversation_id, message_id) IN
+        <foreach collection="tasks" item="t" open="(" separator="," close=")">(#{t.conversationId}, #{t.messageId})</foreach>
+    </update>
+
+    <update id="retryAll">
+        UPDATE message_index_task SET attempts = attempts + 1, next_attempt_at = UTC_TIMESTAMP(3) + INTERVAL 10 SECOND
+        WHERE (conversation_id, message_id) IN <include refid="keys"/>
+    </update>
+</mapper>

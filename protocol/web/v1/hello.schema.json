@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "web/v1/hello.schema.json",
+  "type": "object",
+  "required": [
+    "type",
+    "data"
+  ],
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "hello"
+    },
+    "id": {
+      "type": "string"
+    },
+    "replyTo": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "seq": {
+      "type": "string",
+      "pattern": "^[0-9]+$"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "protocol",
+        "client"
+      ],
+      "properties": {
+        "protocol": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+$"
+        },
+        "client": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "required": [
+            "name",
+            "version"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "version": {
+              "type": "string"
+            }
+          }
+        },
+        "inboxSeq": {
+          "description": "The last event number this page applied, when it reconnects.",
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        }
+      }
+    }
+  }
+}

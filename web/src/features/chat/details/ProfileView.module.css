@@ -1,0 +1,76 @@
+.details-profile-top > :global(.avatar) {
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  font-size: 15px;
+}
+.details-profile-top > :global(.avatar) img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.details-wide {
+  width: 100%;
+  margin-top: 24px;
+}
+.details-wide svg {
+  width: 17px;
+  height: 17px;
+}
+.details-profile-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 6px 0 28px;
+}
+.details-profile-top > :global(.avatar) {
+  width: 56px;
+  height: 56px;
+  font-size: 22px;
+}
+.details-profile-top h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.details-profile-data {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 16px 16px;
+  margin: 0;
+  font-size: 13px;
+}
+.details-profile-data dt {
+  color: var(--muted);
+}
+.details-profile-data dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.details-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.details-inline svg {
+  width: 13px;
+  height: 13px;
+  color: var(--muted);
+}
+.details-placeholder {
+  color: var(--muted);
+}
+.details-remark-edit :global(.details-name-edit) input {
+  height: 32px;
+  font-size: 13px;
+}

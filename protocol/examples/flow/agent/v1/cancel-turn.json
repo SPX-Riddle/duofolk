@@ -1,0 +1,8 @@
+{
+  "type": "cancelTurn",
+  "data": {
+    "conversationId": "4201",
+    "turnId": "7001",
+    "reason": "contextReset"
+  }
+}

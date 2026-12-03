@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.chat.delivery.mapper.AgentLastOnlineMapper">
+    <select id="selectAll" resultType="com.duofolk.chat.delivery.entity.AgentLastOnlineDO">
+        SELECT agent_id, observed_at FROM agent_last_online WHERE agent_id IN
+        <foreach collection="agentIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <!-- Writes at most every 15 seconds per Agent; the value only needs that precision. -->
+    <insert id="touch">
+        INSERT INTO agent_last_online(agent_id, observed_at) VALUES (#{agentId}, UTC_TIMESTAMP(3))
+        ON DUPLICATE KEY UPDATE observed_at = IF(observed_at &lt; UTC_TIMESTAMP(3) - INTERVAL 15 SECOND,
+            UTC_TIMESTAMP(3), observed_at)
+    </insert>
+</mapper>

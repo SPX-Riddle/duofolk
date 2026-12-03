@@ -1,0 +1,180 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "common/inbox-event.schema.json",
+  "description": "One change for one person, numbered by their inboxSeq. Pushed in full; synchronized events carry the current state of what they refer to.",
+  "type": "object",
+  "required": [
+    "inboxSeq",
+    "kind",
+    "conversationId"
+  ],
+  "properties": {
+    "inboxSeq": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]*$"
+    },
+    "kind": {
+      "enum": [
+        "messageCreated",
+        "messageUpdated",
+        "messageRemoved",
+        "read",
+        "hidden",
+        "conversationUpdated",
+        "turnUpdated"
+      ]
+    },
+    "conversationId": {
+      "type": "string",
+      "pattern": "^[0-9]+$"
+    },
+    "message": {
+      "$ref": "message.schema.json"
+    },
+    "clientRequestId": {
+      "$ref": "client-request-id.schema.json"
+    },
+    "messageId": {
+      "$ref": "id.schema.json"
+    },
+    "readSeq": {
+      "type": "string",
+      "pattern": "^[0-9]+$"
+    },
+    "unread": {
+      "description": "read: the viewer's unread messages in the conversation after readSeq, counted by the server, at most 100.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "hiddenAtSeq": {
+      "type": "string",
+      "pattern": "^[0-9]+$"
+    },
+    "conversation": {
+      "description": "conversationUpdated: the viewer's current summary, null when the viewer is no longer a member. messageCreated: the summary as of this message, only on the first message the viewer can see in the conversation.",
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "conversation-summary.schema.json"
+        }
+      ]
+    },
+    "turn": {
+      "description": "Omitted in a synchronized event when the turn is no longer visible.",
+      "$ref": "turn-state.schema.json"
+    },
+    "turnId": {
+      "$ref": "id.schema.json"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "messageCreated",
+              "messageUpdated"
+            ]
+          }
+        }
+      },
+      "then": {
+        "description": "A synchronized message event omits message when the viewer can no longer see it.",
+        "required": [
+          "messageId"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "messageCreated"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "conversation": {
+            "$ref": "conversation-summary.schema.json"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "messageRemoved"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "messageId"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "read"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "readSeq",
+          "unread"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "hidden"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "hiddenAtSeq"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "conversationUpdated"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "conversation"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "turnUpdated"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "turnId"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,74 @@
+# Settings shared by every environment. Environment-specific values live in
+# application-dev.yml (local development) and application-prod.yml (containers).
+logging:
+  config: classpath:duofolk-logback.xml
+spring:
+  data:
+    redis:
+      timeout: 1s
+      connect-timeout: 1s
+  application:
+    name: admin
+  main:
+    banner-mode: "off"
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    hikari:
+      # Background tasks and the console use about one connection (09 section 8.1.3).
+      maximum-pool-size: 10
+      connection-timeout: 1000
+      validation-timeout: 500
+      connection-init-sql: SET time_zone = '+00:00'
+      data-source-properties:
+        # Answers autocommit, isolation and read-only checks locally instead of querying the server.
+        useLocalSessionState: true
+mybatis-plus:
+  mapper-locations: classpath*:mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+duofolk:
+  base-path: ${BASE_PATH:}
+  worker-segment: ADMIN
+  internal-secret: ${INTERNAL_SECRET:}
+  internal-secret-previous: ${INTERNAL_SECRET_PREVIOUS:}
+  display-time-zone: ${DISPLAY_TIME_ZONE:Asia/Shanghai}
+  max-text-code-points: ${MAX_TEXT_CODE_POINTS:16000}
+  max-file-bytes: ${MAX_FILE_BYTES:20971520}
+  web-sync-interval-seconds: ${WEB_SYNC_INTERVAL_SECONDS:30}
+  # Service-to-service HTTP calls.
+  internal-http:
+    connect-timeout: 1s
+    read-timeout: 3s
+  observability:
+    otlp-traces-endpoint: ${OTLP_TRACES_ENDPOINT:}
+  admin:
+    # Creates the first super administrator only while no administrator exists.
+    initial-username: ${ADMIN_INITIAL_USERNAME:admin}
+    initial-password: ${ADMIN_INITIAL_PASSWORD:change-me-admin-password}
+    # Accepted range: 1..3650 days.
+    operation-retention-days: ${ADMIN_OPERATION_RETENTION_DAYS:365}
+    session-hours: ${ADMIN_SESSION_HOURS:12}
+    # Failed logins for one username before it is locked, and how long the lock lasts.
+    login-lockout:
+      max-failures: ${ADMIN_LOGIN_LOCKOUT_FAILURES:10}
+      minutes: ${ADMIN_LOGIN_LOCKOUT_MINUTES:15}
+    # Login attempts allowed per client address in each 15-minute window.
+    login-ip-limit: ${ADMIN_LOGIN_IP_LIMIT:50}
+server:
+  shutdown: graceful
+  servlet:
+    context-path: ${BASE_PATH:}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db,workerLease

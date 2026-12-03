@@ -1,0 +1,34 @@
+.chat-date-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0 24px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.chat-date-divider::before,
+.chat-date-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+:global(.room) .chat-date-divider {
+  display: block;
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 11px;
+  text-align: center;
+}
+:global(.room) .chat-date-divider time {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--field);
+  font-family: inherit;
+  line-height: 16px;
+}
+:global(.room) .chat-date-divider::before,
+:global(.room) .chat-date-divider::after {
+  display: none;
+}

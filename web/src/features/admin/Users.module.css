@@ -1,0 +1,102 @@
+.table-wrap {
+  overflow-x: auto;
+  margin-top: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.table th {
+  padding: 10px 12px;
+  color: var(--muted);
+  background: var(--surface-subtle);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.table td {
+  padding: 11px 12px;
+  border-top: 1px solid var(--line);
+  color: var(--ink-secondary);
+  vertical-align: middle;
+}
+
+.table tbody tr:hover td {
+  background: var(--surface-subtle);
+}
+
+.user-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 170px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.user-cell > :global(.avatar) {
+  width: 34px;
+  height: 34px;
+}
+
+.user-cell strong,
+.user-cell small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.user-cell strong {
+  font-weight: 600;
+}
+
+.user-cell small {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.mono {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.action {
+  text-align: right;
+}
+
+.action a {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 22px;
+  text-decoration: none;
+}
+
+.action a:hover {
+  color: var(--accent-text);
+  background: var(--selected);
+}
+
+.empty,
+.next {
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 13px;
+}

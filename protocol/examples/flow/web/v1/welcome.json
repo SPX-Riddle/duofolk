@@ -1,0 +1,27 @@
+{
+  "type": "welcome",
+  "data": {
+    "protocol": "0.0.4",
+    "connectionId": "web-1",
+    "features": [
+      "message.send",
+      "inbox.sync"
+    ],
+    "limits": {
+      "maxFrameBytes": 1048576,
+      "pingIntervalSeconds": 30,
+      "idleTimeoutSeconds": 75,
+      "maxTextCodePoints": 16000,
+      "maxAttachments": 5,
+      "maxFullTextAttachments": 1,
+      "maxFileBytes": 20971520,
+      "webSyncIntervalSeconds": 30
+    },
+    "time": {
+      "wireTimeZone": "UTC",
+      "displayTimeZone": "Asia/Shanghai",
+      "serverTime": "2026-10-30 08:00:00"
+    },
+    "inboxSeq": "41"
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "web/v1/cancel-turn-accepted.schema.json",
+  "type": "object",
+  "required": [
+    "type",
+    "data",
+    "replyTo"
+  ],
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "cancelTurnAccepted"
+    },
+    "id": {
+      "type": "string"
+    },
+    "replyTo": {
+      "type": "string",
+      "minLength": 1
+    },
+    "seq": {
+      "type": "string",
+      "pattern": "^[0-9]+$"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "conversationId",
+        "turnId",
+        "stateVersion",
+        "state"
+      ],
+      "properties": {
+        "conversationId": {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        },
+        "turnId": {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        },
+        "stateVersion": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "state": {
+          "enum": [
+            "queued",
+            "processing",
+            "replied",
+            "noReply",
+            "cancelled",
+            "failed",
+            "undelivered",
+            "skipped"
+          ]
+        }
+      }
+    }
+  }
+}

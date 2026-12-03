@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "web/v1/welcome.schema.json",
+  "type": "object",
+  "required": [
+    "type",
+    "data"
+  ],
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "welcome"
+    },
+    "id": {
+      "type": "string"
+    },
+    "replyTo": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "seq": {
+      "type": "string",
+      "pattern": "^[0-9]+$"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "protocol",
+        "connectionId",
+        "features",
+        "limits",
+        "time",
+        "inboxSeq"
+      ],
+      "properties": {
+        "protocol": {
+          "type": "string"
+        },
+        "connectionId": {
+          "type": "string"
+        },
+        "features": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "limits": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "required": [
+            "maxFrameBytes",
+            "pingIntervalSeconds",
+            "idleTimeoutSeconds",
+            "maxTextCodePoints",
+            "maxAttachments",
+            "maxFullTextAttachments",
+            "maxFileBytes",
+            "webSyncIntervalSeconds"
+          ],
+          "properties": {
+            "maxFrameBytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1048576
+            },
+            "pingIntervalSeconds": {
+              "type": "integer"
+            },
+            "idleTimeoutSeconds": {
+              "type": "integer"
+            },
+            "maxTextCodePoints": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 16000
+            },
+            "maxAttachments": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5
+            },
+            "maxFullTextAttachments": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "maxFileBytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20971520
+            },
+            "webSyncIntervalSeconds": {
+              "type": "integer",
+              "minimum": 10,
+              "maximum": 300
+            }
+          }
+        },
+        "time": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "required": [
+            "wireTimeZone",
+            "displayTimeZone",
+            "serverTime"
+          ],
+          "properties": {
+            "wireTimeZone": {
+              "const": "UTC"
+            },
+            "displayTimeZone": {
+              "type": "string"
+            },
+            "serverTime": {
+              "$ref": "../../common/timestamp.schema.json"
+            }
+          }
+        },
+        "inboxSeq": {
+          "description": "The newest event number of this person.",
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        }
+      }
+    }
+  }
+}

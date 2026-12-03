@@ -1,0 +1,75 @@
+.rejected-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rejected-message .send-failed {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--danger);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+.rejected-tip {
+  max-width: 320px;
+  margin-top: 6px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  background: var(--field);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+.rejected-tip button {
+  margin-top: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.send-spinner {
+  display: inline-flex;
+  gap: 4px;
+  padding: 2px 0;
+}
+
+.send-spinner i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--muted);
+  animation: send-bounce 1.2s infinite ease-in-out;
+}
+
+.send-spinner i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.send-spinner i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes send-bounce {
+  0%,
+  60%,
+  100% {
+    transform: none;
+    opacity: 0.5;
+  }
+  30% {
+    transform: translateY(-3px);
+    opacity: 1;
+  }
+}

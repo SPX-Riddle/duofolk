@@ -1,0 +1,6 @@
+# RocketMQ topics used by the server services: name and message type.
+admin-events NORMAL
+chat-delayed DELAY
+chat-events NORMAL
+chat-ordered FIFO
+user-events NORMAL

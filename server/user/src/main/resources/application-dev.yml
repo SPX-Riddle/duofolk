@@ -1,0 +1,28 @@
+# Local development: services run on this machine, middleware in Docker.
+server:
+  port: ${SERVER_PORT:8081}
+management:
+  server:
+    port: ${MANAGEMENT_PORT:18081}
+spring:
+  elasticsearch:
+    uris: ${ES_URL:http://localhost:8920}
+    username: ${ES_USER:}
+    password: ${ES_PASSWORD:}
+  data:
+    redis:
+      url: ${REDIS_URL:redis://localhost:8379}
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:8306}/${MYSQL_DATABASE:duofolk_user}?connectionTimeZone=UTC
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:}
+duofolk:
+  public-base-url: ${PUBLIC_BASE_URL:http://localhost:8080}
+  rocketmq:
+    endpoints: ${ROCKETMQ_ENDPOINTS:localhost:8084}
+    access-key: ${ROCKETMQ_ACCESS_KEY:}
+    secret-key: ${ROCKETMQ_SECRET_KEY:}
+  s3:
+    endpoint: ${S3_ENDPOINT:http://localhost:8333}
+    access-key: ${S3_ACCESS_KEY:}
+    secret-key: ${S3_SECRET_KEY:}

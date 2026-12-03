@@ -1,0 +1,47 @@
+name: deployment
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ['deploy/**', 'server/**', 'web/**', 'connector/**', 'skill/**', '.hadolint.yaml', '.github/workflows/deployment.yml']
+  pull_request:
+    paths: ['deploy/**', 'server/**', 'web/**', 'connector/**', 'skill/**', '.hadolint.yaml', '.github/workflows/deployment.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  scripts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/setup-go@v5
+        with: { go-version-file: connector/go.mod, cache-dependency-path: connector/go.sum }
+      - run: node --test web/docker/*.test.mjs
+      - run: go -C connector test ./tools/release
+      - name: Check shell scripts
+        run: git ls-files '*.sh' | xargs shellcheck --severity=warning
+      - name: Check Dockerfiles
+        run: |
+          for file in $(git ls-files '*Dockerfile'); do
+            docker run --rm -i -v "$PWD/.hadolint.yaml:/.config/hadolint.yaml:ro" hadolint/hadolint:v2.12.0 < "$file"
+          done
+
+  installer-fixture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the web image with a disposable instance key and verify connector downloads
+        run: |
+          state="$RUNNER_TEMP/state"
+          mkdir -p "$state"
+          cp deploy/selfhost/.env.example "$state/.env.example"
+          sh deploy/selfhost/prepare-env.sh "$state"
+          docker build -f web/Dockerfile --build-arg VERSION=0.0.1 \
+            --build-context keys="$state/.secrets/connector-keys" \
+            --secret id=connector_signing_key,src="$state/.secrets/connector-signing.key" \
+            -t duofolk-web:ci .

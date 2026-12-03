@@ -1,0 +1,214 @@
+/* Contacts v5 */
+.contacts-page {
+  min-height: 0;
+  flex: 1;
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  background: #fff;
+  gap: var(--card-gap);
+}
+.contacts-directory {
+  min-width: 0;
+  padding: 18px 10px 30px;
+  overflow: auto;
+  background: var(--surface-subtle);
+  border-right: 1px solid var(--line);
+}
+.contact-detail {
+  min-width: 0;
+  overflow: auto;
+  padding: 56px 38px 50px;
+}
+.contact-empty {
+  min-height: 450px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--muted);
+  text-align: center;
+}
+.contact-empty span {
+  color: var(--muted);
+  font-size: 40px;
+}
+.contact-empty h2 {
+  color: var(--ink);
+  font-size: 19px;
+  font-weight: 500;
+}
+.contact-empty p {
+  font-size: 13px;
+}
+@media (max-width: 767px) {
+  .contacts-page {
+    display: block;
+    overflow: hidden;
+    gap: 0;
+  }
+  .contacts-directory {
+    height: 100%;
+    border-right: 0;
+  }
+  .contact-detail {
+    display: none;
+    height: 100%;
+    padding: 15px 24px 42px;
+  }
+  :global(.contact-open) .contacts-directory {
+    display: none;
+  }
+  :global(.contact-open) .contact-detail {
+    display: block;
+  }
+}
+@media (min-width: 768px) {
+  .contacts-page {
+    --pane-min: 200px;
+    --pane-default: 240px;
+    --pane-max: 300px;
+    --pane-size: clamp(var(--pane-min), var(--pane-width, var(--pane-default)), var(--pane-max));
+    position: relative;
+    grid-template-columns: var(--pane-size) minmax(0, 1fr);
+  }
+}
+@media (min-width: 1024px) {
+  .contacts-page {
+    --pane-min: 240px;
+    --pane-default: 272px;
+    --pane-max: 360px;
+  }
+}
+@media (min-width: 1280px) {
+  .contacts-page {
+    --pane-min: 260px;
+    --pane-default: 300px;
+    --pane-max: 420px;
+  }
+}
+@media (min-width: 1600px) {
+  .contacts-page {
+    --pane-min: 280px;
+    --pane-default: 340px;
+    --pane-max: 480px;
+  }
+}
+/* Contacts v5 directory, detail and add-friend flow. */
+.cbook-directory {
+  position: relative;
+  padding: 18px 10px 30px;
+  overflow-y: auto;
+  background: var(--surface-subtle);
+}
+.cbook-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 2px 19px;
+}
+.cbook-title {
+  margin: 2px 4px 14px;
+  color: var(--ink);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+}
+.cbook-search {
+  flex: 1;
+  min-width: 0;
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px;
+  border-radius: 9px;
+  background: var(--field);
+  color: var(--muted);
+}
+.cbook-search:focus-within {
+  background: var(--selected);
+}
+.cbook-search svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.cbook-search input {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  outline: none;
+}
+.cbook-plus {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--primary);
+  color: var(--primary-contrast);
+}
+.cbook-plus:hover:not(:disabled),
+.cbook-plus[aria-pressed='true'] {
+  background: var(--primary-hover);
+  color: var(--primary-contrast);
+}
+.cbook-plus svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2;
+}
+.cbook-empty {
+  padding: 15px 18px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.cbook-more {
+  margin: 4px 17px;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font-size: 12px;
+  text-align: left;
+}
+.cbook .contact-detail {
+  min-width: 0;
+  overflow-y: auto;
+}
+/* The contacts list is virtualized: rows are absolutely positioned inside a sized box.
+   ContactList uses the global class names, so the rule must not be scoped to this module. */
+:global(.cbook-virtual) {
+  position: relative;
+  display: block;
+  margin-bottom: 6px;
+}
+:global(.cbook-virtual) > :global(.cbook-row) {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+}
+.contacts-page {
+  background: transparent;
+}
+.contacts-directory,
+.contact-detail {
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+@media (max-width: 767px) {
+  .contacts-directory,
+  .contact-detail {
+    border-radius: 0;
+    box-shadow: none;
+  }
+}

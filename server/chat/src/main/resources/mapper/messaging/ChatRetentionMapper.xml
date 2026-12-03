@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.chat.messaging.mapper.ChatRetentionMapper">
+    <sql id="messageKeys">
+        <foreach collection="rows" item="r" open="(" separator="," close=")">(#{r.conversationId}, #{r.id})</foreach>
+    </sql>
+
+    <sql id="turnKeys">
+        <foreach collection="turns" item="k" open="(" separator="," close=")">(#{k.conversationId}, #{k.id})</foreach>
+    </sql>
+
+    <!-- Along ix_message_retention (sent_at, conversation_id, id). -->
+    <select id="listExpiredMessages" resultType="com.duofolk.chat.messaging.entity.MessageDO">
+        SELECT conversation_id, id, seq, message_version, sent_at, turn_id FROM message
+        WHERE sent_at &lt; #{cutoff}
+        ORDER BY sent_at, conversation_id, id LIMIT #{limit}
+    </select>
+
+    <!--
+        The index task outranks the message's last version, as a recall's does. The expiry mark reads the first
+        remaining message of each conversation along (conversation_id, seq); a conversation left without any is
+        expired up to its last delivered number.
+    -->
+    <delete id="deleteMessages">
+        INSERT INTO message_index_task(conversation_id, message_id, version, sent_at, operation, next_attempt_at)
+        VALUES
+        <foreach collection="rows" item="r" separator=",">
+            (#{r.conversationId}, #{r.id}, #{r.messageVersion} + 1, #{r.sentAt}, 'delete', UTC_TIMESTAMP(3))
+        </foreach>
+        ON DUPLICATE KEY UPDATE
+            operation = IF(VALUES(version) &gt;= version, VALUES(operation), operation),
+            version = GREATEST(version, VALUES(version)), state = 'pending',
+            next_attempt_at = UTC_TIMESTAMP(3);
+        UPDATE message_attachment SET state = 'expired' WHERE (conversation_id, message_id) IN <include refid="messageKeys"/>;
+        <if test="!turns.isEmpty()">
+            DELETE FROM turn_thinking WHERE (conversation_id, turn_id) IN <include refid="turnKeys"/>;
+        </if>
+        DELETE FROM message_deletion WHERE (conversation_id, message_id) IN <include refid="messageKeys"/>;
+        DELETE FROM message_reaction WHERE (conversation_id, message_id) IN <include refid="messageKeys"/>;
+        DELETE FROM message_forward_entry WHERE (conversation_id, message_id) IN <include refid="messageKeys"/>;
+        DELETE FROM message_quote WHERE (conversation_id, message_id) IN <include refid="messageKeys"/>;
+        DELETE FROM message WHERE (conversation_id, id) IN <include refid="messageKeys"/>;
+        UPDATE conversation c
+        LEFT JOIN (
+            SELECT conversation_id, MIN(seq) AS first_seq FROM message
+            WHERE conversation_id IN
+            <foreach collection="conversations" item="id" open="(" separator="," close=")">#{id}</foreach>
+            GROUP BY conversation_id
+        ) m ON m.conversation_id = c.id
+        SET c.expired_before_seq = GREATEST(c.expired_before_seq, COALESCE(m.first_seq, c.last_seq + 1))
+        WHERE c.id IN <foreach collection="conversations" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </delete>
+
+    <!-- Along ix_turn_retention (resolved_at, conversation_id, turn_id); unfinished turns have no resolved_at. -->
+    <select id="listExpiredTurns" resultType="com.duofolk.chat.messaging.model.RowKey">
+        SELECT conversation_id AS conversationId, turn_id AS id FROM agent_turn
+        WHERE resolved_at &lt; #{cutoff} AND trigger_sent_at &lt; #{cutoff} AND in_flight = FALSE
+        ORDER BY resolved_at LIMIT #{limit}
+    </select>
+
+    <delete id="deleteTurns">
+        DELETE a, t FROM agent_turn a
+        LEFT JOIN turn_thinking t ON t.conversation_id = a.conversation_id AND t.turn_id = a.turn_id
+        WHERE (a.conversation_id, a.turn_id) IN <include refid="turnKeys"/>
+          AND a.resolved_at IS NOT NULL AND a.in_flight = FALSE
+    </delete>
+</mapper>

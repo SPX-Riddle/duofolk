@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.user.auth.mapper.AuthMutationMapper">
+    <sql id="columns">
+        mutation_id, subject_id, operation, state, state_version, base_version, previous_guard, next_guard,
+        keep_session_digest, created_at, updated_at
+    </sql>
+    <!-- A committed intent makes even a crash before the account transaction recoverable. -->
+    <insert id="insertPrepared">
+        INSERT INTO auth_mutation(mutation_id, subject_id, operation, state, state_version, base_version,
+            previous_guard, next_guard, keep_session_digest, created_at, updated_at)
+        VALUES (#{mutationId}, #{subjectId}, #{operation}, 'prepared', #{stateVersion}, #{baseVersion},
+            #{previousGuard}, #{nextGuard}, #{keepSessionDigest}, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))
+    </insert>
+
+    <select id="findRecoverable" resultType="com.duofolk.user.auth.entity.AuthMutationDO">
+        SELECT <include refid="columns"/> FROM auth_mutation
+        WHERE state = 'committed' OR (state = 'prepared' AND updated_at &lt; #{cutoff})
+        ORDER BY updated_at, mutation_id LIMIT 100
+    </select>
+
+    <update id="markState">
+        UPDATE auth_mutation SET state = #{state}, updated_at = UTC_TIMESTAMP(3) WHERE mutation_id = #{id}
+    </update>
+</mapper>

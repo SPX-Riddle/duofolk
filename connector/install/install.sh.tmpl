@@ -1,0 +1,101 @@
+#!/bin/sh
+set -eu
+command -v python3 >/dev/null 2>&1 || { echo 'Python 3.9 or newer is required to install duofolk.' >&2; exit 1; }
+python3 - <<'PY'
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import re
+import secrets
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import urllib.request
+
+BASE_URL = '{{BASE_URL}}'
+if sys.version_info < (3, 9):
+    raise SystemExit('Python 3.9 or newer is required.')
+system = {'Darwin': 'darwin', 'Linux': 'linux'}.get(platform.system())
+arch = {'x86_64': 'amd64', 'amd64': 'amd64', 'aarch64': 'arm64', 'arm64': 'arm64'}.get(platform.machine().lower())
+if not system or not arch:
+    raise SystemExit('Supported systems: macOS/Linux on amd64 or arm64.')
+root = Path(os.environ.get('DUOFOLK_HOME', str(Path.home() / '.duofolk'))).absolute()
+binary = root / 'bin' / 'duofolk'
+config = root / 'config.toml'
+os.umask(0o077)
+root.mkdir(parents=True, exist_ok=True)
+lock = root / '.installer-lock'
+try:
+    lock.mkdir()
+except FileExistsError:
+    raise SystemExit('Another installer is running. If it exited unexpectedly, remove .installer-lock and retry.')
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise RuntimeError('Release downloads must not redirect.')
+
+opener = urllib.request.build_opener(NoRedirect())
+def download(name, limit):
+    if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]*', name):
+        raise RuntimeError('Unsafe artifact filename.')
+    with opener.open(BASE_URL + '/connector/' + name, timeout=120) as response:
+        if response.status != 200:
+            raise RuntimeError('Release download did not return HTTP 200.')
+        data = response.read(limit + 1)
+    if len(data) > limit:
+        raise RuntimeError('Release download exceeds size limit.')
+    return data
+
+try:
+    if binary.exists():
+        if not config.is_file():
+            raise RuntimeError('Existing binary has no configuration. Repair the installation before retrying.')
+        print('Already installed; checking the configured instance without replacing files.', flush=True)
+        subprocess.run([str(binary), '--home', str(root), '--json', 'update', '--check'], check=True)
+    else:
+        if config.exists() or (root / 'agents').exists():
+            raise RuntimeError('Existing connector data found without a binary. Use manual recovery; this installer will not overwrite it.')
+        manifest = json.loads(download('manifest.json', 1024 * 1024))
+        entry = manifest['connector'][system + '-' + arch]
+        size, digest = entry['size'], entry['sha256']
+        if type(size) is not int or not 0 < size <= 256 * 1024 * 1024 or not re.fullmatch(r'[0-9a-f]{64}', digest):
+            raise RuntimeError('Invalid artifact metadata.')
+        data = download(entry['file'], size)
+        if len(data) != size or hashlib.sha256(data).hexdigest() != digest:
+            raise RuntimeError('Connector size or SHA-256 mismatch.')
+        with tempfile.TemporaryDirectory(prefix='.install-', dir=root) as temporary:
+            stage = Path(temporary)
+            candidate = stage / 'duofolk'
+            candidate.write_bytes(data)
+            candidate.chmod(0o700)
+            staged_config = stage / 'config.toml'
+            staged_config.write_text('base_url = ' + json.dumps(BASE_URL) + '\ninstall_id = "' + secrets.token_hex(16) + '"\nauto_update = true\n', encoding='utf-8')
+            subprocess.run([str(candidate), '--home', str(stage), 'verify-install'], check=True)
+            binary.parent.mkdir(exist_ok=True)
+            # Hard links fail if a concurrent process has already created either destination.
+            os.link(staged_config, config)
+            try:
+                os.link(candidate, binary)
+            except BaseException:
+                config.unlink()
+                raise
+        print('Installed and verified duofolk ' + manifest['version'] + '.', flush=True)
+    shell = Path(os.environ.get('SHELL', '/bin/sh')).name
+    profile = Path.home() / ('.zprofile' if shell == 'zsh' else '.bash_profile' if shell == 'bash' and system == 'darwin' else '.profile')
+    line = 'export PATH=' + shlex.quote(str(binary.parent)) + ':"$PATH"'
+    if shell in ('sh', 'bash', 'zsh') and os.environ.get('DUOFOLK_NO_MODIFY_PATH') != '1':
+        previous = profile.read_text(encoding='utf-8') if profile.exists() else ''
+        if line not in previous.splitlines():
+            with profile.open('a', encoding='utf-8') as target:
+                target.write('\n# duofolk connector\n' + line + '\n')
+        print('For this shell, run: ' + line)
+    else:
+        print('Add this directory to your shell PATH: ' + str(binary.parent))
+    print('Executable: ' + str(binary))
+finally:
+    lock.rmdir()
+PY

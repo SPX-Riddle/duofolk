@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.user.account.mapper.InviteBatchMapper">
+    <sql id="columns">batch_id, requested_count, note, created_at</sql>
+    <insert id="insertOnDuplicate">
+        INSERT INTO invite_batch(batch_id, requested_count, note, created_at)
+        VALUES (#{batchId}, #{requestedCount}, #{note}, UTC_TIMESTAMP(3))
+        ON DUPLICATE KEY UPDATE batch_id = batch_id
+    </insert>
+
+    <select id="lockById" resultType="com.duofolk.user.account.entity.InviteBatchDO">
+        SELECT <include refid="columns"/> FROM invite_batch WHERE batch_id = #{batchId} FOR UPDATE
+    </select>
+
+    <select id="countById" resultType="long">
+        SELECT COUNT(*) FROM invite_batch WHERE batch_id = #{batchId}
+    </select>
+</mapper>

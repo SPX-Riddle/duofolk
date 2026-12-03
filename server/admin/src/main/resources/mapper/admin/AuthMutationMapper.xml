@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.admin.mapper.AuthMutationMapper">
+    <!-- Intent is persisted before Redis is blocked; timestamps stay on the database clock. -->
+    <insert id="insertPrepared">
+        INSERT INTO auth_mutation(mutation_id, subject_id, state, base_version, next_version, previous_guard,
+            next_guard, keep_digest, created_at, updated_at)
+        VALUES (#{mutationId}, #{subjectId}, 'prepared', #{baseVersion}, #{nextVersion}, #{previousGuard},
+            #{nextGuard}, #{keepDigest}, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))
+    </insert>
+
+    <update id="markState">
+        UPDATE auth_mutation SET state = #{state}, updated_at = UTC_TIMESTAMP(3) WHERE mutation_id = #{id}
+    </update>
+
+    <!-- Committed mutations and stale prepared ones are resumed in age order. -->
+    <select id="findRecoverable" resultType="java.lang.String">
+        SELECT mutation_id FROM auth_mutation
+        WHERE state = 'committed' OR (state = 'prepared' AND updated_at &lt; #{cutoff})
+        ORDER BY updated_at, mutation_id LIMIT 100
+    </select>
+
+    <!-- Retention never removes prepared or committed intents. -->
+    <delete id="deleteTerminalBefore">
+        DELETE FROM auth_mutation WHERE state IN ('completed', 'aborted') AND updated_at &lt; #{cutoff}
+        ORDER BY updated_at LIMIT 1000
+    </delete>
+</mapper>

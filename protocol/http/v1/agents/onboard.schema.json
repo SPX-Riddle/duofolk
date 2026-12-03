@@ -1,0 +1,274 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "http/v1/agents/onboard.schema.json",
+  "type": "object",
+  "required": [
+    "request",
+    "responses"
+  ],
+  "properties": {
+    "request": {
+      "type": "object",
+      "required": [
+        "code",
+        "installId",
+        "runtime",
+        "connector"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "pattern": "^dfc_[A-Za-z0-9]+$"
+        },
+        "installId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "runtime": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,31}$"
+        },
+        "connector": {
+          "type": "object",
+          "required": [
+            "version",
+            "os",
+            "arch"
+          ],
+          "properties": {
+            "version": {
+              "type": "string",
+              "minLength": 1
+            },
+            "os": {
+              "type": "string",
+              "minLength": 1
+            },
+            "arch": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        }
+      }
+    },
+    "responses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "status",
+          "body"
+        ],
+        "properties": {
+          "status": {
+            "enum": [
+              200,
+              401,
+              503
+            ]
+          },
+          "body": {
+            "$ref": "../../../common/response.schema.json",
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "code": {
+                      "const": 200
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "agent",
+                        "owner",
+                        "credential",
+                        "replayed",
+                        "operationId"
+                      ],
+                      "properties": {
+                        "agent": {
+                          "type": "object",
+                          "required": [
+                            "id",
+                            "nickname"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[0-9]+$"
+                            },
+                            "nickname": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          }
+                        },
+                        "owner": {
+                          "type": "object",
+                          "required": [
+                            "id",
+                            "nickname"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[0-9]+$"
+                            },
+                            "nickname": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          }
+                        },
+                        "credential": {
+                          "type": "string",
+                          "pattern": "^dfa_[0-9]+_[A-Za-z0-9]+$"
+                        },
+                        "replayed": {
+                          "type": "boolean"
+                        },
+                        "operationId": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    }
+                  }
+                },
+                "else": {
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "object",
+                          "required": [],
+                          "properties": {
+                            "retryAfterSeconds": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "reason": {
+                              "type": "string"
+                            },
+                            "bannedAt": {
+                              "$ref": "../../../common/timestamp.schema.json"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": 401
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "properties": {
+                "body": {
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        10001,
+                        10003
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": 503
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "properties": {
+                "body": {
+                  "properties": {
+                    "code": {
+                      "const": 10002
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": 200
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "properties": {
+                "body": {
+                  "properties": {
+                    "code": {
+                      "not": {
+                        "enum": [
+                          10001,
+                          10002,
+                          10003
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "minItems": 2
+    }
+  },
+  "xErrors": [
+    200,
+    401,
+    503
+  ],
+  "x-credentials": [
+    "public"
+  ]
+}

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.chat.messaging.mapper.ChatLifecycleGateMapper">
+    <insert id="ensure">
+        INSERT INTO chat_lifecycle_gate(user_id, status_version, status)
+        VALUES (#{userId}, 0, 'active') ON DUPLICATE KEY UPDATE user_id = user_id
+    </insert>
+
+    <select id="lock" resultType="com.duofolk.chat.messaging.entity.ChatLifecycleGateDO">
+        SELECT user_id, status_version, status FROM chat_lifecycle_gate
+        WHERE user_id = #{userId} FOR UPDATE
+    </select>
+
+    <!-- A batch of cleanup reads the gate first: a newer status ends the operation, and joins wait for it. -->
+    <select id="lockShared" resultType="com.duofolk.chat.messaging.entity.ChatLifecycleGateDO">
+        SELECT user_id, status_version, status FROM chat_lifecycle_gate
+        WHERE user_id = #{userId} FOR SHARE
+    </select>
+
+    <select id="listStatuses" resultType="com.duofolk.chat.messaging.entity.ChatLifecycleGateDO">
+        SELECT user_id, status_version, status FROM chat_lifecycle_gate WHERE user_id IN
+        <foreach collection="userIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <update id="updateStatus">
+        UPDATE chat_lifecycle_gate SET status_version = #{statusVersion}, status = #{status}
+        WHERE user_id = #{userId}
+    </update>
+</mapper>

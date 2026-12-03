@@ -1,0 +1,48 @@
+# golangci-lint v2 configuration.
+version: "2"
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+linters:
+  default: none
+  enable:
+    - errcheck
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+    - revive
+  settings:
+    errcheck:
+      # Cleanup on paths that already return an error. Writes check Sync and Close explicitly.
+      exclude-functions:
+        - (*os.File).Close
+        - (io.Closer).Close
+        - (io.ReadCloser).Close
+        - (net.Conn).Close
+        - os.Remove
+        - os.RemoveAll
+        - golang.org/x/sys/windows.CloseHandle
+    revive:
+      rules:
+        - name: blank-imports
+        - name: context-as-argument
+        - name: dot-imports
+        - name: error-return
+        - name: error-strings
+        - name: error-naming
+        - name: errorf
+        - name: increment-decrement
+        - name: indent-error-flow
+        - name: range
+        - name: receiver-naming
+        - name: time-naming
+        - name: unexported-return
+        - name: var-declaration
+        - name: var-naming
+        - name: exported
+        - name: package-comments
+formatters:
+  enable:
+    - gofmt
+    - goimports

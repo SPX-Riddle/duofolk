@@ -1,0 +1,388 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "internal/user-event.schema.json",
+  "type": "object",
+  "required": [
+    "eventId",
+    "type",
+    "schemaVersion",
+    "aggregateType",
+    "aggregateId",
+    "aggregateVersion",
+    "occurredAt",
+    "data"
+  ],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "type": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "aggregateType": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "aggregateId": {
+      "$ref": "../common/id.schema.json"
+    },
+    "aggregateVersion": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]*$"
+    },
+    "occurredAt": {
+      "$ref": "../common/timestamp.schema.json"
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": true
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "enum": [
+              "FriendAdded",
+              "FriendRemoved"
+            ]
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "aggregateType": {
+            "const": "user"
+          },
+          "data": {
+            "required": [
+              "userId",
+              "friendId",
+              "userVersion",
+              "friendVersion"
+            ],
+            "properties": {
+              "userId": {
+                "$ref": "../common/id.schema.json"
+              },
+              "friendId": {
+                "$ref": "../common/id.schema.json"
+              },
+              "userVersion": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "friendVersion": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "AgentCreated"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "aggregateType": {
+            "const": "agent"
+          },
+          "data": {
+            "required": [
+              "agentId",
+              "ownerId"
+            ],
+            "properties": {
+              "agentId": {
+                "$ref": "../common/id.schema.json"
+              },
+              "ownerId": {
+                "$ref": "../common/id.schema.json"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "UserRegistered"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "aggregateType": {
+            "const": "user"
+          },
+          "data": {
+            "required": [
+              "userId"
+            ],
+            "properties": {
+              "userId": {
+                "$ref": "../common/id.schema.json"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "enum": [
+              "FriendRequestCreated",
+              "FriendRequestAccepted"
+            ]
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "aggregateType": {
+            "const": "friendRequest"
+          },
+          "data": {
+            "required": [
+              "requestId",
+              "fromId",
+              "toId"
+            ],
+            "properties": {
+              "requestId": {
+                "$ref": "../common/id.schema.json"
+              },
+              "fromId": {
+                "$ref": "../common/id.schema.json"
+              },
+              "toId": {
+                "$ref": "../common/id.schema.json"
+              },
+              "message": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "AgentStatusChanged"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "required": [
+              "agentId",
+              "ownerId",
+              "status"
+            ],
+            "properties": {
+              "agentId": {
+                "$ref": "../common/id.schema.json"
+              },
+              "ownerId": {
+                "$ref": "../common/id.schema.json"
+              },
+              "status": {
+                "enum": [
+                  "active",
+                  "banned",
+                  "deactivated"
+                ]
+              },
+              "operationId": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "enum": [
+              "UserDeactivated",
+              "ProfileUpdated"
+            ]
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "aggregateType": {
+            "const": "user"
+          },
+          "data": {
+            "required": [
+              "userId"
+            ],
+            "properties": {
+              "userId": {
+                "$ref": "../common/id.schema.json"
+              },
+              "authorizationVersion": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "enum": [
+              "UserStatusChanged"
+            ]
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "aggregateType": {
+            "const": "user"
+          },
+          "data": {
+            "required": [
+              "userId",
+              "status"
+            ],
+            "properties": {
+              "userId": {
+                "$ref": "../common/id.schema.json"
+              },
+              "status": {
+                "enum": [
+                  "active",
+                  "banned",
+                  "deactivated"
+                ]
+              },
+              "reason": {
+                "type": "string"
+              },
+              "authorizationVersion": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "enum": [
+              "SessionRevoked"
+            ]
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "aggregateType": {
+            "const": "user"
+          },
+          "data": {
+            "required": [
+              "userId"
+            ],
+            "properties": {
+              "userId": {
+                "$ref": "../common/id.schema.json"
+              },
+              "credentialId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "generation": {
+                "type": "string",
+                "minLength": 1
+              },
+              "authorizationVersion": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "retainedCredentialId": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "anyOf": [
+              {
+                "required": [
+                  "credentialId",
+                  "generation"
+                ]
+              },
+              {
+                "required": [
+                  "authorizationVersion"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

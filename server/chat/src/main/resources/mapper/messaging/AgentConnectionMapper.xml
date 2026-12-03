@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.chat.messaging.mapper.AgentConnectionMapper">
+    <select id="selectConnectorVersion" resultType="string">
+        SELECT connector_version FROM agent_connection WHERE agent_id = #{agentId}
+    </select>
+
+    <select id="selectCurrent" resultType="com.duofolk.chat.messaging.entity.AgentConnectionDO">
+        SELECT connection_id, connected_at FROM agent_connection WHERE agent_id = #{agentId}
+    </select>
+
+    <!--
+        The newest connection of the Agent owns the row, by when it opened and then by its ID, whatever order the
+        hellos arrive in. One statement and no lock: a late hello of an older connection changes nothing. The
+        connection and its time are assigned last, after every other column compared against the old ones.
+    -->
+    <sql id="newer">
+        (n.connected_at, n.connection_id) &gt;= (agent_connection.connected_at, agent_connection.connection_id)
+    </sql>
+
+    <insert id="upsert">
+        INSERT INTO agent_connection(agent_id, connection_id, connector_instance_id, replica_id,
+            account_status_version, connected_at, connector_version)
+        VALUES (#{agentId}, #{connectionId}, #{connectorInstanceId}, #{replicaId}, #{accountStatusVersion},
+            #{connectedAt}, #{connectorVersion}) AS n
+        ON DUPLICATE KEY UPDATE
+            connector_instance_id = IF(<include refid="newer"/>, n.connector_instance_id, agent_connection.connector_instance_id),
+            replica_id = IF(<include refid="newer"/>, n.replica_id, agent_connection.replica_id),
+            account_status_version = IF(<include refid="newer"/>, n.account_status_version, agent_connection.account_status_version),
+            connector_version = IF(<include refid="newer"/>, n.connector_version, agent_connection.connector_version),
+            connection_id = IF(<include refid="newer"/>, n.connection_id, agent_connection.connection_id),
+            connected_at = IF(<include refid="newer"/>, n.connected_at, agent_connection.connected_at)
+    </insert>
+
+    <select id="countConnection" resultType="long">
+        SELECT COUNT(*) FROM agent_connection WHERE agent_id = #{agentId} AND connection_id = #{connectionId}
+    </select>
+
+    <delete id="deleteConnection">
+        DELETE FROM agent_connection WHERE agent_id = #{agentId} AND connection_id = #{connectionId}
+    </delete>
+</mapper>

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.user.agent.mapper.AgentOperationMapper">
+    <sql id="columns">
+        operation_id, agent_id, owner_id, request_created_at, status_version, status, completed_at, created_at
+    </sql>
+    <insert id="insertOperations">
+        INSERT INTO agent_operation(operation_id, agent_id, owner_id, request_created_at, status_version, status,
+            created_at)
+        VALUES
+        <foreach collection="operations" item="o" separator=",">
+            (#{o.operationId}, #{o.agentId}, #{o.ownerId}, #{o.requestCreatedAt}, #{o.statusVersion}, 'pending',
+            UTC_TIMESTAMP(3))
+        </foreach>
+    </insert>
+
+    <select id="findByOperationId" resultType="com.duofolk.user.agent.entity.AgentOperationDO">
+        SELECT <include refid="columns"/> FROM agent_operation WHERE operation_id = #{operationId}
+    </select>
+
+    <select id="findByOwnerAndAgent" resultType="com.duofolk.user.agent.entity.AgentOperationDO">
+        SELECT <include refid="columns"/> FROM agent_operation
+        WHERE operation_id = #{operationId} AND owner_id = #{ownerId} AND agent_id = #{agentId}
+    </select>
+
+    <select id="selectRequestCreatedAt" resultType="java.time.Instant">
+        SELECT request_created_at FROM agent_operation WHERE operation_id = #{operationId}
+    </select>
+
+    <!-- One statement for both rows; the Agent's row is only joined while it is still at this deactivation. -->
+    <update id="completeCleanup">
+        UPDATE agent_operation o
+        LEFT JOIN agent a ON a.id = o.agent_id AND a.cleanup_operation_id = o.operation_id
+            AND a.status_version = o.status_version AND a.status = 'deactivated'
+        SET o.status = 'completed', o.completed_at = UTC_TIMESTAMP(3), a.cleanup_status = 'completed'
+        WHERE o.operation_id = #{operationId} AND o.agent_id = #{agentId} AND o.status_version = #{version}
+    </update>
+
+    <!-- The deactivation receipt carries the cleanup operation in the event payload. -->
+    <select id="findReceiptEvent" resultType="com.duofolk.user.account.entity.CleanupOperationRow">
+        SELECT e.event_type = 'AgentStatusChanged'
+                AND JSON_UNQUOTE(JSON_EXTRACT(e.payload, '$.data.status')) = 'deactivated' AS deactivation,
+            JSON_UNQUOTE(JSON_EXTRACT(e.payload, '$.data.operationId')) AS operation_id,
+            e.aggregate_id, e.aggregate_version
+        FROM business_task t JOIN outbox_event e ON e.event_id = t.event_id
+        WHERE t.task_id = #{taskId} AND t.event_id = #{eventId} AND t.target_key = 'chat'
+            AND t.purpose = 'account-event' AND e.recovery_generation = #{generation}
+    </select>
+</mapper>

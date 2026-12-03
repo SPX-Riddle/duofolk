@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "web/v1/message-accepted.schema.json",
+  "type": "object",
+  "required": [
+    "type",
+    "data",
+    "replyTo"
+  ],
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "messageAccepted"
+    },
+    "id": {
+      "type": "string"
+    },
+    "replyTo": {
+      "type": "string",
+      "minLength": 1
+    },
+    "seq": {
+      "type": "string",
+      "pattern": "^[0-9]+$"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "clientRequestId",
+        "receipt"
+      ],
+      "properties": {
+        "clientRequestId": {
+          "$ref": "../../common/client-request-id.schema.json"
+        },
+        "receipt": {
+          "type": "object",
+          "required": [
+            "messageId",
+            "seq",
+            "sentAt"
+          ],
+          "properties": {
+            "messageId": {
+              "$ref": "../../common/id.schema.json"
+            },
+            "seq": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "sentAt": {
+              "$ref": "../../common/timestamp.schema.json"
+            }
+          }
+        }
+      }
+    }
+  }
+}

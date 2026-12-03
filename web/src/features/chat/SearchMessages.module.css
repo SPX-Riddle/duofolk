@@ -1,0 +1,127 @@
+.history-dialog {
+  width: min(600px, calc(100vw - 32px));
+  height: min(600px, calc(100dvh - 48px));
+  display: flex;
+  flex-direction: column;
+  padding: 24px;
+}
+.history-dialog > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.history-dialog header p {
+  font-size: 12px;
+  color: var(--muted);
+}
+.history-dialog header h2 {
+  margin-bottom: 6px;
+}
+.history-dialog form {
+  display: flex;
+  gap: 10px;
+  margin: 20px 0 12px;
+}
+.history-search-input {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  background: var(--hover);
+  border-radius: 10px;
+}
+.history-search-input:focus-within {
+  outline: 1px solid var(--primary);
+}
+.history-search-input input {
+  border: 0;
+  background: transparent;
+  outline: none;
+}
+.history-search-input button {
+  padding: 8px;
+  background: transparent;
+}
+.history-result-count {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+.history-results {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+}
+.history-result {
+  display: flex;
+  align-items: flex-start;
+  width: 100%;
+  padding: 16px 0;
+  gap: 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}
+.history-result-body {
+  min-width: 0;
+  flex: 1;
+}
+.history-result-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+}
+.history-result-head time {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 10px;
+}
+.history-excerpt {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.7;
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+.history-file {
+  display: block;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  color: var(--muted);
+}
+.history-results mark {
+  background: var(--selected);
+  color: var(--primary);
+}
+.history-result :global(.avatar) img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: inherit;
+}
+@media (max-width: 767px) {
+  .history-dialog {
+    inset: 0;
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    transform: none;
+    border-radius: 0;
+    padding: 20px 16px;
+  }
+}
+.history-search-input:focus-within {
+  background: var(--selected);
+  outline: none;
+}
+.history-dialog button svg {
+  width: 16px;
+  height: 16px;
+}

@@ -1,0 +1,22 @@
+{
+  "type": "turn",
+  "data": {
+    "turnId": "7001",
+    "contextKey": "ctx-1",
+    "conversation": {
+      "id": "4201",
+      "kind": "direct"
+    },
+    "trigger": {
+      "messageId": "5001",
+      "conversationSeq": "88",
+      "senderId": "901",
+      "sentAt": "2026-02-29 08:00:00"
+    },
+    "prompt": {
+      "version": "2026.10.1",
+      "message": "x"
+    },
+    "attachments": []
+  }
+}

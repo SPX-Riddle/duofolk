@@ -1,0 +1,240 @@
+{
+  "x-skill": true,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "http/v1/conversations/send-skill-message.schema.json",
+  "type": "object",
+  "required": [
+    "request",
+    "responses"
+  ],
+  "properties": {
+    "request": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "required": [
+        "conversationId",
+        "clientRequestId",
+        "requestCreatedAt",
+        "content"
+      ],
+      "properties": {
+        "conversationId": {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        },
+        "clientRequestId": {
+          "$ref": "../../../common/client-request-id.schema.json"
+        },
+        "requestCreatedAt": {
+          "$ref": "../../../common/timestamp.schema.json"
+        },
+        "content": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "required": [
+            "format",
+            "text",
+            "mentions",
+            "attachmentIds"
+          ],
+          "properties": {
+            "format": {
+              "const": "markdown"
+            },
+            "text": {
+              "type": "string",
+              "maxLength": 16000
+            },
+            "mentions": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^(all|[0-9]+)$"
+              }
+            },
+            "attachmentIds": {
+              "type": "array",
+              "maxItems": 5,
+              "items": {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              }
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "status",
+          "body"
+        ],
+        "properties": {
+          "status": {
+            "enum": [
+              200,
+              401,
+              503
+            ]
+          },
+          "body": {
+            "$ref": "../../../common/response.schema.json",
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "code": {
+                      "const": 200
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "messageId"
+                      ],
+                      "properties": {
+                        "messageId": {
+                          "type": "string",
+                          "pattern": "^[0-9]+$"
+                        }
+                      }
+                    }
+                  }
+                },
+                "else": {
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "object",
+                          "required": [],
+                          "properties": {
+                            "retryAfterSeconds": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "reason": {
+                              "type": "string"
+                            },
+                            "bannedAt": {
+                              "$ref": "../../../common/timestamp.schema.json"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": 401
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "properties": {
+                "body": {
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        10001,
+                        10003
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": 503
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "properties": {
+                "body": {
+                  "properties": {
+                    "code": {
+                      "const": 10002
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": 200
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "properties": {
+                "body": {
+                  "properties": {
+                    "code": {
+                      "not": {
+                        "enum": [
+                          10001,
+                          10002,
+                          10003
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "minItems": 2
+    }
+  },
+  "xErrors": [
+    200,
+    401,
+    503
+  ],
+  "x-credentials": [
+    "agentToken"
+  ],
+  "x-http": {
+    "method": "POST",
+    "path": "/api/v1/conversations/{conversationId}/messages"
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "request": {
+    "email": "user@example.com",
+    "code": "123456",
+    "password": "correct horse battery staple",
+    "nickname": "User"
+  },
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "code": 200,
+        "message": "ok",
+        "data": {
+          "user": {
+            "id": "901",
+            "type": "human",
+            "nickname": "Alice",
+            "language": "en"
+          }
+        },
+        "traceId": "trace-1"
+      }
+    },
+    {
+      "status": 200,
+      "body": {
+        "code": 10010,
+        "message": "request rejected",
+        "data": null,
+        "traceId": "trace-1"
+      }
+    },
+    {
+      "status": 401,
+      "body": {
+        "code": 10001,
+        "message": "request rejected",
+        "data": null,
+        "traceId": "trace-1"
+      }
+    },
+    {
+      "status": 503,
+      "body": {
+        "code": 10002,
+        "message": "request rejected",
+        "data": null,
+        "traceId": "trace-1"
+      }
+    }
+  ]
+}

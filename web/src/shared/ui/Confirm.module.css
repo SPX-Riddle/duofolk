@@ -1,0 +1,91 @@
+/* Compact confirmation (06-chat v4.1 "compact" dialog): delete, recall and other confirmations. */
+.confirm-overlay {
+  background: var(--overlay);
+}
+:global(.dialog-content).confirm-dialog {
+  width: min(400px, calc(100vw - 32px));
+  padding: 22px 24px;
+  border-radius: 16px;
+  box-shadow: var(--shadow-popover);
+}
+.confirm-dialog > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+.confirm-dialog h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 550;
+}
+.confirm-close {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--muted);
+}
+.confirm-close:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--primary);
+}
+.confirm-close svg {
+  width: 16px;
+  height: 16px;
+}
+.confirm-copy {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+.confirm-copy p {
+  margin: 0;
+}
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 9px;
+  margin-top: 22px;
+}
+.confirm-secondary,
+.confirm-primary,
+.confirm-danger {
+  min-height: 38px;
+  padding: 8px 17px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.confirm-secondary {
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink);
+}
+.confirm-primary {
+  border: 1px solid var(--primary);
+  background: var(--primary);
+  color: var(--primary-contrast);
+}
+.confirm-primary:hover:not(:disabled) {
+  border-color: var(--primary-hover);
+  background: var(--primary-hover);
+  color: var(--primary-contrast);
+}
+.confirm-danger {
+  border: 1px solid transparent;
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.confirm-danger:hover:not(:disabled) {
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+}
+:is(.confirm-secondary, .confirm-primary, .confirm-danger):disabled {
+  opacity: 0.6;
+}

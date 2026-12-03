@@ -1,0 +1,87 @@
+:global(.room) .turn-note {
+  margin: 4px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+/* Waiting for the first streamed text: three dots inside the reply bubble. */
+.typing {
+  display: inline-flex;
+  gap: 4px;
+  margin: 12px 13px;
+}
+.typing i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--muted);
+  animation: typing-pulse 1.2s ease-in-out infinite;
+}
+.typing i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.typing i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+/* How a turn without a reply ended: the last line of its bubble. */
+:global(.room) .turn-outcome {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 9px 13px 10px;
+  color: var(--ink-secondary);
+  font-size: 13px;
+  line-height: 1.6;
+}
+:global(.room) .turn-outcome.failed {
+  color: var(--danger);
+}
+:global(.room) .turn-outcome span {
+  color: var(--muted);
+}
+:global(.room) .agent-reply .turn-note {
+  margin: 9px 13px 10px;
+}
+:global(.room) .turn-stop {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 24px;
+  padding: 2px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+:global(.room) .turn-stop:hover:not(:disabled) {
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+:global(.room) .turn-stop-icon {
+  width: 7px;
+  height: 7px;
+  border-radius: 1.5px;
+  background: currentColor;
+}
+:global(.room) .turn-retry {
+  margin-top: 6px;
+  font-size: 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .typing i {
+    animation: none;
+  }
+}
+@keyframes typing-pulse {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 1;
+  }
+}

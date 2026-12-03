@@ -1,0 +1,21 @@
+.details-group-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 16px;
+  font-weight: 600;
+  text-align: left;
+}
+.details-group-name span {
+  overflow-wrap: anywhere;
+}
+.details-group-name svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: var(--muted);
+}

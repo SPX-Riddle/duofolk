@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.chat.messaging.mapper.MessageRenderMapper">
+    <sql id="messageColumns">
+        m.conversation_id, m.id, m.seq, m.kind, m.sender_id, m.sender_type, m.content, m.mentions, m.status,
+            m.message_version, m.request_kind, m.client_request_id, m.request_digest, m.turn_id, m.sent_at,
+            m.trigger_message_id, m.quote_message_id, m.fanout_state
+    </sql>
+
+    <sql id="messageKeys">
+        <foreach collection="keys" item="k" open="(" separator="," close=")">(#{k.conversationId}, #{k.id})</foreach>
+    </sql>
+
+    <select id="selectWindow" resultType="map">
+        SELECT c.last_seq AS lastSeq, c.expired_before_seq AS expiredBeforeSeq, m.visible_from_seq AS visibleFromSeq
+        FROM conversation c
+        JOIN conversation_member m ON m.conversation_id = c.id AND m.user_id = #{userId}
+        WHERE c.id = #{conversationId}
+    </select>
+
+    <select id="listVisible" resultType="com.duofolk.chat.messaging.entity.MessageDO">
+        SELECT <include refid="messageColumns"/> FROM message m
+        JOIN conversation_member cm ON cm.conversation_id = m.conversation_id AND cm.user_id = #{viewer}
+        WHERE (m.conversation_id, m.id) IN <include refid="messageKeys"/>
+          AND m.seq &gt;= cm.visible_from_seq
+          AND NOT EXISTS(SELECT 1 FROM message_deletion d
+              WHERE d.conversation_id = m.conversation_id AND d.user_id = #{viewer} AND d.message_id = m.id)
+    </select>
+
+    <select id="listDeleted" resultType="com.duofolk.chat.messaging.model.RowKey">
+        SELECT conversation_id AS conversationId, message_id AS id FROM message_deletion
+        WHERE (conversation_id, user_id, message_id) IN
+        <foreach collection="keys" item="k" open="(" separator="," close=")">
+            (#{k.conversationId}, #{viewer}, #{k.id})
+        </foreach>
+    </select>
+
+    <select id="listAttachments" resultType="com.duofolk.chat.messaging.entity.MessageAttachmentDO">
+        SELECT conversation_id, id, message_id, object_id, name, mime_type, purpose, state, published_at, expires_at,
+            size_bytes, sha256, source_conversation_id
+        FROM message_attachment
+        WHERE (conversation_id, message_id) IN <include refid="messageKeys"/>
+        ORDER BY conversation_id, message_id, id
+    </select>
+
+    <select id="listQuotes" resultType="com.duofolk.chat.messaging.entity.MessageQuoteDO">
+        SELECT conversation_id, message_id, quote_index, source_message_id FROM message_quote
+        WHERE (conversation_id, message_id) IN <include refid="messageKeys"/>
+        ORDER BY conversation_id, message_id, quote_index
+    </select>
+
+    <select id="listQuotable" resultType="com.duofolk.chat.messaging.entity.MessageDO">
+        SELECT <include refid="messageColumns"/> FROM message m
+        JOIN conversation_member cm ON cm.conversation_id = m.conversation_id AND cm.user_id = #{viewer}
+        WHERE (m.conversation_id, m.id) IN <include refid="messageKeys"/>
+          AND m.kind = 'user' AND m.status = 'normal' AND m.seq &gt;= cm.visible_from_seq AND m.sent_at &gt; #{cutoff}
+          AND NOT EXISTS(SELECT 1 FROM message_deletion d
+              WHERE d.conversation_id = m.conversation_id AND d.user_id = #{viewer} AND d.message_id = m.id)
+    </select>
+
+    <select id="listReactions" resultType="com.duofolk.chat.messaging.entity.MessageReactionDO">
+        SELECT conversation_id, message_id, user_id, emoji FROM message_reaction
+        WHERE (conversation_id, message_id) IN <include refid="messageKeys"/>
+        ORDER BY conversation_id, message_id, emoji, user_id
+    </select>
+
+    <select id="listTurnStates" resultType="com.duofolk.chat.delivery.entity.AgentTurnDO">
+        SELECT a.conversation_id, a.turn_id, a.trigger_message_id, a.trigger_sender_id, a.trigger_sender_type,
+            a.agent_id, a.owner_id, a.state, a.state_version, a.error
+        FROM agent_turn a
+        JOIN message m ON m.conversation_id = a.conversation_id AND m.id = a.trigger_message_id
+        JOIN conversation_member cm ON cm.conversation_id = a.conversation_id AND cm.user_id = #{viewer}
+        WHERE a.trigger_sender_type = 'human' AND a.trigger_sender_id = #{viewer}
+          AND (
+            <trim prefixOverrides="OR">
+                <if test="messages != null and !messages.isEmpty()">
+                    (a.conversation_id, a.trigger_message_id) IN
+                    <foreach collection="messages" item="k" open="(" separator="," close=")">
+                        (#{k.conversationId}, #{k.id})
+                    </foreach>
+                </if>
+                <if test="turns != null and !turns.isEmpty()">
+                    OR (a.conversation_id, a.turn_id) IN
+                    <foreach collection="turns" item="k" open="(" separator="," close=")">
+                        (#{k.conversationId}, #{k.id})
+                    </foreach>
+                </if>
+            </trim>
+          )
+          AND m.status = 'normal' AND m.seq &gt;= cm.visible_from_seq AND m.sent_at &gt; #{cutoff}
+          AND NOT EXISTS(SELECT 1 FROM message_deletion d
+              WHERE d.conversation_id = m.conversation_id AND d.user_id = #{viewer} AND d.message_id = m.id)
+        ORDER BY a.conversation_id, a.turn_id
+    </select>
+
+    <select id="listThinking" resultType="com.duofolk.chat.messaging.model.RowKey">
+        SELECT a.conversation_id AS conversationId, a.turn_id AS id FROM agent_turn a
+        JOIN turn_thinking t ON t.conversation_id = a.conversation_id AND t.turn_id = a.turn_id
+        WHERE (a.conversation_id, a.turn_id) IN
+        <foreach collection="turns" item="k" open="(" separator="," close=")">(#{k.conversationId}, #{k.id})</foreach>
+          AND t.created_at &gt; #{since}
+    </select>
+</mapper>

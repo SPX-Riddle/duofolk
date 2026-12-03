@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.user.agent.mapper.OnboardingCodeMapper">
+    <sql id="columns">
+        code_digest, operation_id, owner_id, agent_id, install_id, expires_at, used_at, revoked,
+        target_agent_id, connector_os, connector_arch, connector_version, created_at
+    </sql>
+
+    <select id="selectOwnerIdByDigest" resultType="java.lang.Long">
+        SELECT owner_id FROM onboarding_code WHERE code_digest = UNHEX(#{digest})
+    </select>
+
+    <select id="lockByDigest" resultType="com.duofolk.user.agent.entity.OnboardingCodeDO">
+        SELECT <include refid="columns"/> FROM onboarding_code
+        WHERE code_digest = UNHEX(#{digest}) FOR UPDATE
+    </select>
+
+    <insert id="insertIssue">
+        INSERT INTO onboarding_code(code_digest, operation_id, owner_id, expires_at, created_at)
+        VALUES (UNHEX(#{digest}), #{operationId}, #{ownerId}, #{expiresAt}, UTC_TIMESTAMP(3))
+    </insert>
+
+    <insert id="insertReconnect">
+        INSERT INTO onboarding_code(code_digest, operation_id, owner_id, target_agent_id, expires_at, created_at)
+        VALUES (UNHEX(#{digest}), #{operationId}, #{ownerId}, #{agentId}, #{expiresAt}, UTC_TIMESTAMP(3))
+    </insert>
+
+    <update id="revokeByAgent">
+        UPDATE onboarding_code SET revoked = TRUE WHERE agent_id = #{agentId} OR target_agent_id = #{agentId}
+    </update>
+
+    <update id="revokeByOwner">
+        UPDATE onboarding_code SET revoked = TRUE WHERE owner_id = #{ownerId}
+    </update>
+
+    <update id="revokeUnusedByOwner">
+        UPDATE onboarding_code SET revoked = TRUE
+        WHERE owner_id = #{ownerId} AND used_at IS NULL AND revoked = FALSE
+    </update>
+
+    <update id="markUsed">
+        UPDATE onboarding_code SET agent_id = #{agentId}, install_id = #{installId}, used_at = UTC_TIMESTAMP(3),
+            connector_version = #{version}, connector_os = #{os}, connector_arch = #{arch}
+        WHERE code_digest = UNHEX(#{digest})
+    </update>
+
+    <select id="findByOwnerAndOperation" resultType="com.duofolk.user.agent.entity.OnboardingCodeDO">
+        SELECT <include refid="columns"/> FROM onboarding_code
+        WHERE owner_id = #{ownerId} AND operation_id = #{operationId}
+    </select>
+</mapper>

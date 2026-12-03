@@ -1,0 +1,1 @@
+{"proxyMode":"cluster","rocketMQClusterName":"DefaultCluster","namesrvAddr":"rocketmq-nameserver:9876","enableACL":true,"enableAclRpcHookForClusterMode":true,"useEndpointPortFromRequest":true}

@@ -1,0 +1,8 @@
+{
+  "type": "syncInbox",
+  "id": "sync-1",
+  "data": {
+    "afterSeq": "40",
+    "limit": 200
+  }
+}

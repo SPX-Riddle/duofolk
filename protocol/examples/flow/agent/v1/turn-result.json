@@ -1,0 +1,23 @@
+{
+  "type": "turnResult",
+  "id": "result-1",
+  "data": {
+    "conversationId": "4201",
+    "turnId": "7001",
+    "outcome": "replied",
+    "reply": {
+      "format": "markdown",
+      "text": "Done.",
+      "attachmentIds": []
+    },
+    "thinking": {
+      "text": "",
+      "truncated": false,
+      "originalBytes": 0
+    },
+    "runtime": {
+      "model": "example"
+    },
+    "finishedAt": "2026-10-30 08:00:01"
+  }
+}

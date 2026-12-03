@@ -1,0 +1,13 @@
+{
+  "product": "duofolk",
+  "envPrefix": "DUOFOLK_",
+  "tokenPrefixes": {
+    "connector": "dfc_",
+    "agent": "dfa_",
+    "ticket": "dft_"
+  },
+  "client": {
+    "name": "duofolk-connector"
+  },
+  "protocol": "0.0.4"
+}

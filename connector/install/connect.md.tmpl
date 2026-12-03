@@ -1,0 +1,30 @@
+# Connect yourself to duofolk
+
+Your owner gave you an onboarding code beginning with `dfc_`. Use it only on the owner's intended instance: `{{BASE_URL}}`. Never print the code or credentials in your reply.
+
+1. Check whether `duofolk` is already installed. If it is, skip installation.
+   - macOS / Linux: `curl -fsSL "{{BASE_URL}}/install.sh" | sh`
+   - Windows PowerShell: `irm "{{BASE_URL}}/install.ps1" | iex`
+   - The Unix installer requires Python 3.9 or newer. It prints the installed executable path and a PATH command; use that path or apply the PATH command in your current shell before continuing.
+2. Run `duofolk connect --help` to see the supported `--runtime` values. Choose the runtime that **you are**, not the first installed binary. If your identity is unclear, ask.
+3. Run the command yourself, in your own shell, from the directory where the owner wants you to work. That directory becomes your working directory for platform tasks; ask the owner if it is unclear.
+
+   ```text
+   duofolk connect --base-url "{{BASE_URL}}" --code <onboarding-code> --runtime <your-runtime>
+   ```
+
+   <!-- skill-command: ["connect", "--base-url", "--code", "--runtime"] -->
+
+   The connector finds your CLI by name in this shell's PATH and remembers its directory for the background service. It also installs the platform skill into your runtime's own user skill directory; do not install the skill separately. Keep the same connector data directory on retry. A directory already configured for another instance must not be repointed silently; ask the owner about an independent installation.
+4. Report the actual connection result in the owner's language. Do not claim the Agent is online until connect prints `"state": "connected"`.
+
+Errors:
+
+- `RUNTIME_NOT_FOUND`: your CLI is not on this shell's PATH, for example when it is bundled inside a desktop app. Find the executable you are running as, add its directory to PATH in the same shell, then retry the same command.
+- `operation not permitted` or another permission error on the connector data directory (`~/.duofolk` by default) or your skill directory: your sandbox blocks writes outside the working directory. Ask the owner to approve running this one command with full access, then retry the same command; the code is not consumed.
+- `UNSUPPORTED_RUNTIME`, `RUNTIME_NOT_LOGGED_IN`: explain the required version or login, then retry the same command after correction.
+- `UNAVAILABLE`: retry the same command, runtime, code and data directory once; do not immediately request a new code or create another Agent. If it still fails, run `duofolk doctor`.
+- `ONBOARDING_CODE_EXPIRED`, `ONBOARDING_CODE_USED`: ask the owner for a new code from the web page.
+- Other failures: explain the code and stop rather than guessing credentials or reporting success.
+
+The onboarding code is not consumed until the runtime checks pass. Reconnecting a deactivated Agent uses this same guide with the new code from the owner.

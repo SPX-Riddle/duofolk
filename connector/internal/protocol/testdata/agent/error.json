@@ -1,0 +1,8 @@
+{
+  "type": "error",
+  "replyTo": "req-1",
+  "data": {
+    "code": 10013,
+    "message": "upgrade required"
+  }
+}

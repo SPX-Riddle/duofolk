@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.chat.search.mapper.MessageSearchRebuildMapper">
+    <select id="countBuilding" resultType="long">
+        SELECT COUNT(*) FROM message_search_rebuild WHERE state = 'building'
+    </select>
+
+    <!-- Restarting a rebuild resets its cursor under a new generation. -->
+    <insert id="start">
+        INSERT INTO message_search_rebuild(id, generation, state) VALUES (1, #{generation}, 'building')
+        ON DUPLICATE KEY UPDATE state = 'building', cursor_conversation = 0, cursor_message = 0,
+            generation = VALUES(generation)
+    </insert>
+
+    <select id="findBuilding" resultType="com.duofolk.chat.search.entity.MessageSearchRebuildDO">
+        SELECT id, generation, cursor_conversation, cursor_message, state FROM message_search_rebuild
+        WHERE id = 1 AND state = 'building'
+    </select>
+
+    <update id="finish">
+        UPDATE message_search_rebuild SET state = 'ready' WHERE id = 1 AND generation = #{generation}
+    </update>
+
+    <!-- Conditional on the cursor read: concurrent replicas advance it once. -->
+    <update id="advance">
+        UPDATE message_search_rebuild SET cursor_conversation = #{toConversation}, cursor_message = #{toMessage}
+        WHERE id = 1 AND generation = #{generation} AND cursor_conversation = #{fromConversation}
+          AND cursor_message = #{fromMessage}
+    </update>
+</mapper>

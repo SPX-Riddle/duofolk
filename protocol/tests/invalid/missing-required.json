@@ -1,0 +1,9 @@
+{
+  "type": "turnResult",
+  "data": {
+    "conversationId": "1",
+    "turnId": "2",
+    "outcome": "replied",
+    "finishedAt": "2026-10-30 08:00:01"
+  }
+}

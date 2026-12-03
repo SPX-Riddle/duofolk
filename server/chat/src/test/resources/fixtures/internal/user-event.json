@@ -1,0 +1,10 @@
+{
+  "eventId": "e8cfd08a-0ae0-43cd-90e6-e30d899fc746",
+  "type": "FriendAdded",
+  "schemaVersion": 1,
+  "aggregateType": "user",
+  "aggregateId": "901",
+  "aggregateVersion": "3",
+  "occurredAt": "2026-11-02 08:00:00",
+  "data": {"userId": "901", "friendId": "1842", "userVersion": 3, "friendVersion": 1}
+}

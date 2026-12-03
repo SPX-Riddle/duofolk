@@ -1,0 +1,47 @@
+{
+  "schema": "web/v1/inbox-event.schema.json",
+  "value": {
+    "type": "inboxEvent",
+    "data": {
+      "inboxSeq": "12",
+      "kind": "messageCreated",
+      "conversationId": "4301",
+      "messageId": "6001",
+      "message": {
+        "id": "6001",
+        "conversationId": "4301",
+        "seq": "1",
+        "kind": "system",
+        "content": {
+          "type": "friendAdded",
+          "params": {}
+        },
+        "status": "normal",
+        "sentAt": "2026-11-22 08:00:00",
+        "messageVersion": 1
+      },
+      "conversation": {
+        "id": "4301",
+        "kind": "direct",
+        "peer": {
+          "id": "1842",
+          "type": "human",
+          "nickname": "Bob",
+          "remark": null
+        },
+        "lastSeq": "1",
+        "readSeq": "0",
+        "unread": 1,
+        "lastMessage": {
+          "seq": "1",
+          "senderId": null,
+          "kind": "system",
+          "status": "normal",
+          "preview": "friendAdded",
+          "sentAt": "2026-11-22 08:00:00"
+        },
+        "status": "active"
+      }
+    }
+  }
+}

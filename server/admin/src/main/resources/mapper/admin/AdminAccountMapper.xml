@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.admin.mapper.AdminAccountMapper">
+    <sql id="columns">
+        id, username, password_hash, role, status, must_change_password, auth_version, created_at, updated_at
+    </sql>
+
+    <!-- The administration lock serializes every account mutation across replicas. -->
+    <select id="lockById" resultType="com.duofolk.admin.entity.AdminAccountDO">
+        SELECT <include refid="columns"/> FROM admin_account WHERE id = #{id} FOR UPDATE
+    </select>
+
+    <!-- Cursor pagination: the next page starts after the last id. -->
+    <select id="listAfter" resultType="com.duofolk.admin.entity.AdminAccountDO">
+        SELECT <include refid="columns"/> FROM admin_account WHERE id &gt; #{after} ORDER BY id LIMIT #{limit}
+    </select>
+
+    <!-- Keep database timestamps and column defaults identical to the previous insert. -->
+    <insert id="insertAccount">
+        INSERT INTO admin_account(id, username, password_hash, role, created_at, updated_at)
+        VALUES (#{id}, #{username}, #{passwordHash}, #{role}, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))
+    </insert>
+
+    <update id="bumpAuthVersion">
+        UPDATE admin_account SET auth_version = #{version}, updated_at = UTC_TIMESTAMP(3) WHERE id = #{id}
+    </update>
+</mapper>

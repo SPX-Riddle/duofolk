@@ -1,0 +1,346 @@
+# Self-hosted duofolk: middleware, the four server services, web and nginx, in three profiles
+# (middleware, server, web) chosen by COMPOSE_PROFILES. Components reach each other only at the
+# <address>:<port> pairs in .env, never by container name, so any of them can run elsewhere.
+# Start it with ./install.sh; it prepares .env and .secrets, builds the images from source and waits.
+# Host paths are relative to this directory. DUOFOLK_STATE moves .secrets and certs elsewhere.
+name: ${COMPOSE_PROJECT_NAME:-duofolk}
+
+x-app-environment: &app-environment
+  PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?Set PUBLIC_BASE_URL in .env}
+  INTERNAL_SECRET: ${INTERNAL_SECRET:?Run install.sh}
+  INTERNAL_SECRET_PREVIOUS: ${INTERNAL_SECRET_PREVIOUS:-}
+  DISPLAY_TIME_ZONE: ${DISPLAY_TIME_ZONE:-Asia/Shanghai}
+  MAX_TEXT_CODE_POINTS: ${MAX_TEXT_CODE_POINTS:-16000}
+  MAX_FILE_BYTES: ${MAX_FILE_BYTES:-20971520}
+  WEB_SYNC_INTERVAL_SECONDS: ${WEB_SYNC_INTERVAL_SECONDS:-30}
+  OTLP_TRACES_ENDPOINT: ${OTLP_TRACES_ENDPOINT:-}
+  RECOVERY_GENERATION: ${RECOVERY_GENERATION:-0}
+  REDIS_URL: ${REDIS_URL:?Set REDIS_URL}
+  MYSQL_HOST: ${MYSQL_HOST:?Set HOST_ADDRESS or MYSQL_HOST}
+  MYSQL_PORT: ${MYSQL_PORT:?Set MYSQL_PORT}
+  MYSQL_USER: ${MYSQL_USER:?Set MYSQL_USER}
+  MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD}
+  USER_SERVICE_URL: ${USER_SERVICE_URL:?Set USER_SERVICE_URL}
+  CHAT_SERVICE_URL: ${CHAT_SERVICE_URL:?Set CHAT_SERVICE_URL}
+  ADMIN_SERVICE_URL: ${ADMIN_SERVICE_URL:?Set ADMIN_SERVICE_URL}
+
+# Start order when the middleware runs on this machine too; ignored for middleware elsewhere.
+x-app-dependencies: &app-dependencies
+  mysql: { condition: service_healthy, required: false }
+  valkey: { condition: service_healthy, required: false }
+  rocketmq-proxy: { condition: service_healthy, required: false }
+  init-storage: { condition: service_completed_successfully, required: false }
+  elasticsearch: { condition: service_healthy, required: false }
+
+x-mq-environment: &mq-environment
+  ROCKETMQ_ENDPOINTS: ${ROCKETMQ_ENDPOINTS:?Set ROCKETMQ_ENDPOINTS}
+  ROCKETMQ_ACCESS_KEY: ${ROCKETMQ_ACCESS_KEY:?Set ROCKETMQ_ACCESS_KEY}
+  ROCKETMQ_SECRET_KEY: ${ROCKETMQ_SECRET_KEY:?Set ROCKETMQ_SECRET_KEY}
+  ES_URL: ${ES_URL:?Set ES_URL}
+  ES_USER: ${ES_USER:?Set ES_USER}
+  ES_PASSWORD: ${ES_PASSWORD:?Set ES_PASSWORD}
+  S3_ENDPOINT: ${S3_ENDPOINT:?Set S3_ENDPOINT}
+  S3_ACCESS_KEY: ${S3_ACCESS_KEY:?Set S3_ACCESS_KEY}
+  S3_SECRET_KEY: ${S3_SECRET_KEY:?Set S3_SECRET_KEY}
+
+services:
+  mysql:
+    image: ${MYSQL_IMAGE:?Run install.sh}
+    profiles: [middleware]
+    # Every service keeps its connection pool full: chat 30 per instance, user 20, admin 10. 151 leaves room for
+    # a second chat instance and for each service's replacement starting before the old one stops; within the
+    # 1g limit, more connections are not affordable (09 section 8.1.3).
+    command: ['--default-time-zone=+00:00', '--max-connections=151']
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD}
+      MYSQL_ROOT_HOST: '%'
+    ports: ['${BIND_ADDRESS:-0.0.0.0}:${MYSQL_PORT:?Set MYSQL_PORT}:3306']
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./mysql/init.sh:/docker-entrypoint-initdb.d/10-duofolk.sh:ro
+      - ../../server/sql:/opt/duofolk/sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'MYSQL_PWD="$$MYSQL_ROOT_PASSWORD" mysql --protocol=TCP -h 127.0.0.1 -uroot -N -e "SELECT 1"']
+      interval: 5s
+      timeout: 3s
+      retries: 60
+    mem_limit: 1g
+    restart: unless-stopped
+
+  # Sessions, account records and change streams live only here, so writes go to an append-only file
+  # (at most the last second is lost) and a full memory refuses writes instead of evicting keys.
+  valkey:
+    image: ${VALKEY_IMAGE:?Run install.sh}
+    profiles: [middleware]
+    command:
+      - sh
+      - -c
+      - >-
+        exec valkey-server --save "" --appendonly yes --appendfsync everysec
+        --maxmemory "$$VALKEY_MAXMEMORY" --maxmemory-policy noeviction --requirepass "$$REDIS_PASSWORD"
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
+      VALKEY_MAXMEMORY: ${VALKEY_MAXMEMORY:-600mb}
+    ports: ['${BIND_ADDRESS:-0.0.0.0}:${REDIS_PORT:?Set REDIS_PORT}:6379']
+    volumes: [valkey-data:/data]
+    healthcheck: { test: ['CMD', 'valkey-cli', 'ping'], interval: 5s, timeout: 3s, retries: 20 }
+    mem_limit: ${VALKEY_MEMORY_LIMIT:-1g}
+    restart: unless-stopped
+
+  # RocketMQ keeps nameserver and broker inside Docker; clients only use the cluster-mode proxy,
+  # which answers topic routes with the address the client connected to.
+  rocketmq-nameserver:
+    image: ${ROCKETMQ_IMAGE:?Run install.sh}
+    profiles: [middleware]
+    command: ['sh', 'mqnamesrv']
+    environment: { JAVA_OPT_EXT: '-Xms64m -Xmx128m -Xmn32m' }
+    mem_limit: 256m
+    restart: unless-stopped
+
+  rocketmq-storage-init:
+    image: ${ROCKETMQ_IMAGE:?Run install.sh}
+    profiles: [middleware]
+    user: root
+    entrypoint: ['sh', '-c', 'chown rocketmq:rocketmq /home/rocketmq/store']
+    volumes: [rocketmq-data:/home/rocketmq/store]
+    mem_limit: 64m
+
+  rocketmq-broker:
+    image: ${ROCKETMQ_IMAGE:?Run install.sh}
+    profiles: [middleware]
+    command: ['sh', 'mqbroker', '-n', 'rocketmq-nameserver:9876', '-c', '/opt/broker.conf']
+    environment: { JAVA_OPT_EXT: '-Xms256m -Xmx512m -Xmn128m' }
+    depends_on:
+      rocketmq-nameserver: { condition: service_started }
+      rocketmq-storage-init: { condition: service_completed_successfully }
+    volumes:
+      - rocketmq-data:/home/rocketmq/store
+      - ./rocketmq/broker.conf:/opt/broker.conf:ro
+      - ${DUOFOLK_STATE:-.}/.secrets/plain_acl.yml:/home/rocketmq/rocketmq-5.3.1/conf/plain_acl.yml:ro
+    healthcheck:
+      test: ['CMD-SHELL', "bash -c 'echo > /dev/tcp/localhost/10911'"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+    mem_limit: 768m
+    restart: unless-stopped
+
+  init-topics:
+    image: ${ROCKETMQ_IMAGE:?Run install.sh}
+    profiles: [middleware]
+    entrypoint: ['sh', '/opt/duofolk/rocketmq/init-topics.sh']
+    environment:
+      ROCKETMQ_NAMESRV_ADDR: rocketmq-nameserver:9876
+      JAVA_OPT_EXT: '-Xms64m -Xmx128m'
+    depends_on: { rocketmq-broker: { condition: service_healthy } }
+    volumes:
+      - ./rocketmq:/opt/duofolk/rocketmq:ro
+      - ${DUOFOLK_STATE:-.}/.secrets/tools.yml:/home/rocketmq/rocketmq-5.3.1/conf/tools.yml:ro
+    mem_limit: 256m
+
+  rocketmq-proxy:
+    image: ${ROCKETMQ_IMAGE:?Run install.sh}
+    profiles: [middleware]
+    command: ['sh', 'mqproxy', '-pc', '/opt/proxy.json']
+    environment: { JAVA_OPT_EXT: '-Xms128m -Xmx256m -Xmn64m' }
+    depends_on: { init-topics: { condition: service_completed_successfully } }
+    ports: ['${BIND_ADDRESS:-0.0.0.0}:${ROCKETMQ_PORT:?Set ROCKETMQ_PORT}:8081']
+    volumes:
+      - ./rocketmq/proxy.json:/opt/proxy.json:ro
+      - ${DUOFOLK_STATE:-.}/.secrets/plain_acl.yml:/home/rocketmq/rocketmq-5.3.1/conf/plain_acl.yml:ro
+      - ${DUOFOLK_STATE:-.}/.secrets/tools.yml:/home/rocketmq/rocketmq-5.3.1/conf/tools.yml:ro
+    healthcheck:
+      test: ['CMD-SHELL', "bash -c 'echo > /dev/tcp/localhost/8081'"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+    mem_limit: 512m
+    restart: unless-stopped
+
+  elasticsearch:
+    image: ${ELASTICSEARCH_IMAGE:?Run install.sh}
+    profiles: [middleware]
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=true
+      - xpack.security.http.ssl.enabled=false
+      - xpack.security.transport.ssl.enabled=false
+      - ELASTIC_PASSWORD=${ES_PASSWORD:?Set ES_PASSWORD}
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+    ports: ['${BIND_ADDRESS:-0.0.0.0}:${ES_PORT:?Set ES_PORT}:9200']
+    volumes: [elasticsearch-data:/usr/share/elasticsearch/data]
+    healthcheck:
+      test: ['CMD-SHELL', 'curl -fsS -u "elastic:$$ELASTIC_PASSWORD" http://localhost:9200/_cluster/health']
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    mem_limit: 1536m
+    restart: unless-stopped
+
+  seaweedfs:
+    image: ${SEAWEEDFS_IMAGE:?Run install.sh}
+    profiles: [middleware]
+    command: ['server', '-s3', '-s3.config=/etc/weed/s3.json', '-dir=/data', '-ip=seaweedfs', '-ip.bind=0.0.0.0', '-volume.max=32', '-master.volumeSizeLimitMB=64']
+    ports: ['${BIND_ADDRESS:-0.0.0.0}:${S3_PORT:?Set S3_PORT}:8333']
+    volumes:
+      - seaweedfs-data:/data
+      - ${DUOFOLK_STATE:-.}/.secrets/s3.json:/etc/weed/s3.json:ro
+      - ./seaweedfs/master.toml:/etc/seaweedfs/master.toml:ro
+      - ./seaweedfs/health.sh:/opt/duofolk/health.sh:ro
+    healthcheck:
+      test: ['CMD', 'sh', '/opt/duofolk/health.sh']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    mem_limit: 512m
+    restart: unless-stopped
+
+  init-storage:
+    image: ${SEAWEEDFS_IMAGE:?Run install.sh}
+    profiles: [middleware]
+    entrypoint: ['sh', '/opt/duofolk/create-buckets.sh']
+    depends_on: { seaweedfs: { condition: service_healthy } }
+    volumes: ['./seaweedfs/create-buckets.sh:/opt/duofolk/create-buckets.sh:ro']
+    mem_limit: 128m
+
+  gateway:
+    build: { context: ../../server, dockerfile: gateway/Dockerfile, args: { VERSION: '${VERSION:?Set VERSION}', MAVEN_MIRROR: '${MAVEN_MIRROR:-}' } }
+    image: duofolk-gateway:${VERSION:?Set VERSION}
+    profiles: [server]
+    environment:
+      <<: *app-environment
+      CHAT_WS_HOST: ${CHAT_WS_HOST:?Set CHAT_WS_HOST}
+      CHAT_WS_PORT: ${CHAT_WS_PORT:?Set CHAT_WS_PORT}
+      TRUSTED_PROXY_IPS: ${TRUSTED_PROXY_IPS:-}
+    ports: ['${BIND_ADDRESS:-0.0.0.0}:${GATEWAY_PORT:?Set GATEWAY_PORT}:8080']
+    depends_on: *app-dependencies
+    mem_limit: 384m
+    restart: unless-stopped
+    stop_grace_period: 60s
+
+  user:
+    build: { context: ../../server, dockerfile: user/Dockerfile, args: { VERSION: '${VERSION:?Set VERSION}', MAVEN_MIRROR: '${MAVEN_MIRROR:-}' } }
+    image: duofolk-user:${VERSION:?Set VERSION}
+    profiles: [server]
+    environment:
+      <<: [*app-environment, *mq-environment]
+      REGISTRATION_MODE: ${REGISTRATION_MODE:-open}
+      DEFAULT_AGENT_LIMIT: ${DEFAULT_AGENT_LIMIT:-3}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+    ports: ['${BIND_ADDRESS:-0.0.0.0}:${USER_PORT:?Set USER_PORT}:8080']
+    depends_on: *app-dependencies
+    mem_limit: 768m
+    restart: unless-stopped
+    stop_grace_period: 60s
+
+  chat:
+    build: { context: ../../server, dockerfile: chat/Dockerfile, args: { VERSION: '${VERSION:?Set VERSION}', MAVEN_MIRROR: '${MAVEN_MIRROR:-}' } }
+    image: duofolk-chat:${VERSION:?Set VERSION}
+    profiles: [server]
+    environment:
+      <<: [*app-environment, *mq-environment]
+      CHAT_WS_PORT: '8090'
+      CONNECTOR_LATEST_VERSION: ${VERSION:?Set VERSION}
+    ports:
+      - '${BIND_ADDRESS:-0.0.0.0}:${CHAT_PORT:?Set CHAT_PORT}:8080'
+      - '${BIND_ADDRESS:-0.0.0.0}:${CHAT_WS_PORT:?Set CHAT_WS_PORT}:8090'
+    depends_on: *app-dependencies
+    mem_limit: 768m
+    restart: unless-stopped
+    stop_grace_period: 60s
+
+  admin:
+    build: { context: ../../server, dockerfile: admin/Dockerfile, args: { VERSION: '${VERSION:?Set VERSION}', MAVEN_MIRROR: '${MAVEN_MIRROR:-}' } }
+    image: duofolk-admin:${VERSION:?Set VERSION}
+    profiles: [server]
+    environment:
+      <<: *app-environment
+      ADMIN_INITIAL_USERNAME: ${ADMIN_INITIAL_USERNAME:-admin}
+      ADMIN_INITIAL_PASSWORD: ${ADMIN_INITIAL_PASSWORD:?Run install.sh}
+    ports: ['${BIND_ADDRESS:-0.0.0.0}:${ADMIN_PORT:?Set ADMIN_PORT}:8080']
+    depends_on: *app-dependencies
+    mem_limit: 512m
+    restart: unless-stopped
+    stop_grace_period: 60s
+
+  web:
+    build:
+      context: ../..
+      dockerfile: web/Dockerfile
+      args:
+        VERSION: '${VERSION:?Set VERSION}'
+        GOPROXY: '${GOPROXY:-}'
+        NPM_CONFIG_REGISTRY: '${NPM_CONFIG_REGISTRY:-https://registry.npmjs.org/}'
+      additional_contexts: { keys: '${DUOFOLK_STATE:-.}/.secrets/connector-keys' }
+      secrets: [connector_signing_key]
+    image: duofolk-web:${VERSION:?Set VERSION}
+    profiles: [web]
+    environment:
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?Set PUBLIC_BASE_URL in .env}
+      DISPLAY_TIME_ZONE: ${DISPLAY_TIME_ZONE:-Asia/Shanghai}
+      MAX_TEXT_CODE_POINTS: ${MAX_TEXT_CODE_POINTS:-16000}
+      MAX_FILE_BYTES: ${MAX_FILE_BYTES:-20971520}
+      WEB_SYNC_INTERVAL_SECONDS: ${WEB_SYNC_INTERVAL_SECONDS:-30}
+      REGISTRATION_MODE: ${REGISTRATION_MODE:-open}
+      S3_PUBLIC_ORIGINS: ${S3_PUBLIC_ORIGINS:-}
+    ports: ['${BIND_ADDRESS:-0.0.0.0}:${WEB_PORT:?Set WEB_PORT}:8080']
+    depends_on:
+      gateway: { condition: service_healthy, required: false }
+      user: { condition: service_healthy, required: false }
+      chat: { condition: service_healthy, required: false }
+      admin: { condition: service_healthy, required: false }
+    mem_limit: 64m
+    restart: unless-stopped
+
+  ingress:
+    image: ${INGRESS_IMAGE:?Run install.sh}
+    profiles: [web]
+    entrypoint: ['sh', '/etc/duofolk/entrypoint.sh']
+    command: ['nginx', '-g', 'daemon off;']
+    environment:
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?Set PUBLIC_BASE_URL in .env}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      ADMIN_ALLOW_CIDRS: ${ADMIN_ALLOW_CIDRS:-}
+      DUOFOLK_WEB_URL: ${WEB_URL:?Set WEB_URL}
+      DUOFOLK_GATEWAY_URL: ${GATEWAY_URL:?Set GATEWAY_URL}
+      DUOFOLK_CHAT_WS_URL: ${CHAT_WS_URL:?Set CHAT_WS_URL}
+      DUOFOLK_S3_URL: ${S3_ENDPOINT:?Set S3_ENDPOINT}
+    ports:
+      - '${BIND_ADDRESS:-0.0.0.0}:${HTTP_PORT:?Set HTTP_PORT}:80'
+      - '${BIND_ADDRESS:-0.0.0.0}:${HTTPS_PORT:?Set HTTPS_PORT}:443'
+    volumes:
+      - ./nginx/entrypoint.sh:/etc/duofolk/entrypoint.sh:ro
+      - ./nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./nginx/proxy-headers.conf:/etc/duofolk/proxy-headers.conf:ro
+      - ./nginx/base-url.sh:/opt/duofolk/base-url.sh:ro
+      - ${DUOFOLK_STATE:-.}/certs:/etc/duofolk/certs:ro
+    depends_on: { web: { condition: service_healthy } }
+    healthcheck: { test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1/healthz'], interval: 10s, timeout: 3s, retries: 20 }
+    mem_limit: 32m
+    restart: unless-stopped
+
+secrets:
+  connector_signing_key:
+    file: ${DUOFOLK_STATE:-.}/.secrets/connector-signing.key
+
+volumes:
+  mysql-data:
+  valkey-data:
+  rocketmq-data:
+  elasticsearch-data:
+  seaweedfs-data:
+
+networks:
+  # Fixed so the gateway can trust its gateway address: connections that arrive through a published
+  # port from this machine, nginx included, come from it.
+  default:
+    ipam:
+      config:
+        - subnet: ${DOCKER_SUBNET:?Set DOCKER_SUBNET}
+          gateway: ${DOCKER_GATEWAY:?Set DOCKER_GATEWAY}

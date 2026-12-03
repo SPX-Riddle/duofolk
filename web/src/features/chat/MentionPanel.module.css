@@ -1,0 +1,94 @@
+.mention-panel {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  width: 260px;
+  max-height: 320px;
+  padding: 10px 6px 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: var(--shadow-card);
+}
+.mention-title {
+  margin: 0 6px 8px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.mention-search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 4px 6px;
+  padding: 0 9px;
+  border-radius: 8px;
+  background: var(--hover);
+  color: var(--muted);
+}
+.mention-search:focus-within {
+  background: var(--selected);
+}
+.mention-search svg {
+  width: 15px;
+  height: 15px;
+}
+.mention-search input,
+.mention-search input:focus,
+.mention-search input:focus-visible {
+  width: 100%;
+  min-width: 0;
+  padding: 7px 0;
+  border: 0;
+  outline: none;
+  box-shadow: none;
+  background: none;
+  font-size: 13px;
+}
+.mention-list {
+  min-height: 0;
+  overflow-y: auto;
+}
+.mention-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 42px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font-size: 13px;
+  text-align: left;
+}
+.mention-row:hover,
+.mention-row:focus-visible {
+  background: var(--hover);
+}
+.mention-row :global(.avatar) {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  font-size: 12px;
+}
+.mention-row :global(.avatar) img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mention-row :global(.avatar) svg {
+  width: 15px;
+  height: 15px;
+}
+.mention-row:global(.active) {
+  background: var(--hover);
+}
+.mention-empty {
+  margin: 0;
+  padding: 12px 8px;
+  color: var(--muted);
+  font-size: 12px;
+}

@@ -1,0 +1,11 @@
+.emoji-tool {
+  position: relative;
+}
+.emoji-tool > button {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  font-size: 18px;
+}

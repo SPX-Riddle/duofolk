@@ -1,0 +1,11 @@
+{
+  "type": "messageRejected",
+  "replyTo": "send-2",
+  "data": {
+    "clientRequestId": "req-2",
+    "error": {
+      "code": 30001,
+      "message": "not a member"
+    }
+  }
+}

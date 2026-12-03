@@ -1,0 +1,143 @@
+:global(.message) .msg-toolbar {
+  position: absolute;
+  top: -11px;
+  right: auto;
+  width: max-content;
+  z-index: 4;
+  display: flex;
+  gap: 0;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: var(--shadow-card);
+  visibility: visible;
+  opacity: 1;
+}
+:global(.message):hover .msg-toolbar,
+:global(.message):focus-within .msg-toolbar {
+  visibility: visible;
+  opacity: 1;
+}
+:global(.message) .msg-toolbar button {
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 5px;
+  color: var(--muted);
+  background: transparent;
+  font-size: 11px;
+}
+.reaction-picker {
+  display: grid;
+  grid-template-columns: repeat(6, 32px);
+  gap: 3px;
+}
+.reaction-picker button {
+  border: 0;
+  padding: 4px;
+  background: transparent;
+  font-size: 18px;
+}
+:global(.message) .msg-toolbar button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 5px;
+}
+:global(.message) .msg-toolbar svg {
+  width: 16px;
+  height: 16px;
+}
+/* Message toolbar and its menus: 06-chat v4.1 design. */
+:global(.room) :global(.message) .msg-toolbar {
+  gap: 0;
+  padding: 1px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #fff;
+  box-shadow: var(--shadow-card);
+}
+:global(.room) :global(.message) .msg-toolbar button {
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--muted);
+}
+:global(.room) :global(.message) .msg-toolbar button:hover,
+:global(.room) :global(.message) .msg-toolbar button[aria-expanded='true'] {
+  background: var(--field);
+  color: var(--primary);
+}
+:global(.room) :global(.message) .msg-toolbar svg {
+  width: 16px;
+  height: 16px;
+}
+.message-menu {
+  display: grid;
+}
+.message-menu > button,
+.message-menu > .message-menu-item {
+  width: 100%;
+  min-height: 35px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 400;
+  text-align: left;
+}
+.message-menu > button:hover:not(:disabled) {
+  background: var(--field);
+}
+.message-menu > button:disabled {
+  opacity: 0.45;
+}
+.message-menu svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: var(--muted);
+}
+.message-menu > :global(.danger-text),
+.message-menu > :global(.danger-text) svg {
+  color: var(--danger);
+}
+.reaction-picker {
+  grid-template-columns: repeat(6, 34px);
+  gap: 3px;
+  padding: 3px;
+}
+.reaction-picker button {
+  min-height: 34px;
+  border-radius: 7px;
+  font-size: 20px;
+}
+.reaction-picker button:hover {
+  background: var(--selected);
+}
+.reaction-picker {
+  grid-template-columns: repeat(8, 34px);
+}
+/* Larger action icons (2026-11-11 revision). */
+:global(.room) :global(.message) .msg-toolbar button {
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+}
+:global(.room) :global(.message) .msg-toolbar svg {
+  width: 19px;
+  height: 19px;
+}

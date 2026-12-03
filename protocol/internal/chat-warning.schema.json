@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "internal/chat-warning.schema.json",
+  "type": "object",
+  "properties": {
+    "request": {
+      "type": "object",
+      "properties": {
+        "operationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "userId": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*$"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      },
+      "required": [
+        "operationId",
+        "userId",
+        "text"
+      ]
+    },
+    "responses": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "enum": [
+              200,
+              401,
+              503
+            ]
+          },
+          "body": {
+            "$ref": "../common/response.schema.json",
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "code": {
+                      "const": 200
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "operationId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "status": {
+                          "enum": [
+                            "pending",
+                            "completed"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "operationId",
+                        "status"
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "body"
+        ]
+      }
+    }
+  },
+  "required": [
+    "request",
+    "responses"
+  ],
+  "x-method": "POST",
+  "x-path": "/internal/v1/chat/warnings",
+  "x-internal-caller": "admin"
+}

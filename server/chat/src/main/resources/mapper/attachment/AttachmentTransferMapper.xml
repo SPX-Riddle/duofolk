@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.chat.attachment.mapper.AttachmentTransferMapper">
+    <insert id="insertUploading">
+        INSERT INTO attachment_transfer(object_key, conversation_id, upload_id, state, created_at)
+        VALUES (#{objectKey}, #{conversationId}, #{uploadId}, 'uploading', UTC_TIMESTAMP(3))
+    </insert>
+
+    <update id="setState">
+        UPDATE attachment_transfer SET state = #{state} WHERE object_key = #{objectKey}
+    </update>
+
+    <update id="orphanUploading">
+        UPDATE attachment_transfer SET state = 'orphan' WHERE object_key = #{objectKey} AND state = 'uploading'
+    </update>
+
+    <delete id="deleteBound">
+        DELETE FROM attachment_transfer WHERE object_key = #{objectKey} AND state = 'bound'
+    </delete>
+
+    <!-- Orphans, and uploads that never finished. -->
+    <select id="listForCleanup" resultType="com.duofolk.chat.attachment.entity.AttachmentTransferDO">
+        SELECT object_key, conversation_id, upload_id, state, created_at FROM attachment_transfer
+        WHERE (state = 'orphan' OR state = 'uploading' AND created_at &lt; UTC_TIMESTAMP(3) - INTERVAL 5 MINUTE)
+        ORDER BY created_at LIMIT 1000
+    </select>
+
+    <delete id="deleteOldOrphan">
+        DELETE FROM attachment_transfer WHERE object_key = #{objectKey} AND created_at &lt; UTC_TIMESTAMP(3) - INTERVAL 24 HOUR
+    </delete>
+</mapper>

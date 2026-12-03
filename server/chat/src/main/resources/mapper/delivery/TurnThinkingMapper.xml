@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.chat.delivery.mapper.TurnThinkingMapper">
+
+    <delete id="deleteBefore">
+        DELETE FROM turn_thinking
+        WHERE created_at &lt; TIMESTAMPADD(DAY, -#{days}, UTC_TIMESTAMP(3)) LIMIT 1000
+    </delete>
+
+    <!--
+        Whoever can see the reply can read its thinking; a turn without a reply goes by its trigger message instead.
+        "See" is a member from before the message on, the message live and within retention, not deleted by them.
+    -->
+    <select id="selectReadable" resultType="com.duofolk.chat.delivery.entity.ReadableThinkingDO">
+        SELECT t.conversation_id, t.turn_id, t.text, t.truncated, t.original_bytes, t.created_at, a.model
+        FROM agent_turn a
+        JOIN turn_thinking t ON t.conversation_id = a.conversation_id AND t.turn_id = a.turn_id
+        JOIN conversation_member v ON v.conversation_id = a.conversation_id AND v.user_id = #{viewer}
+        LEFT JOIN message r ON r.conversation_id = a.conversation_id AND r.turn_id = a.turn_id
+        JOIN message s ON s.conversation_id = a.conversation_id AND s.id = COALESCE(r.id, a.trigger_message_id)
+        WHERE a.conversation_id = #{conversationId} AND a.turn_id = #{turnId} AND t.created_at &gt; #{since}
+          AND s.status = 'normal' AND s.sent_at &gt; #{cutoff} AND s.seq &gt;= v.visible_from_seq
+          AND NOT EXISTS(SELECT 1 FROM message_deletion d
+              WHERE d.conversation_id = s.conversation_id AND d.user_id = v.user_id AND d.message_id = s.id)
+    </select>
+
+    <!--
+        Recall makes private thinking unreadable at once when it was read through the message: the thinking of the
+        turn the message is the reply of, and of the turns it started that have no reply. A turn with a reply keeps
+        its thinking while the reply stays, because whoever sees the reply reads it.
+    -->
+    <delete id="deleteForMessage">
+        DELETE t FROM turn_thinking t
+        JOIN agent_turn a ON a.conversation_id = t.conversation_id AND a.turn_id = t.turn_id
+        WHERE a.conversation_id = #{conversationId}
+          AND ((a.trigger_message_id = #{messageId} AND a.reply_message_id IS NULL)
+            OR a.reply_message_id = #{messageId})
+    </delete>
+
+    <insert id="upsert">
+        INSERT INTO turn_thinking(conversation_id, turn_id, text, truncated, original_bytes, created_at)
+        VALUES (#{conversationId}, #{turnId}, #{text}, #{truncated}, #{originalBytes}, #{createdAt})
+        ON DUPLICATE KEY UPDATE text = VALUES(text), truncated = VALUES(truncated),
+            original_bytes = VALUES(original_bytes)
+    </insert>
+</mapper>

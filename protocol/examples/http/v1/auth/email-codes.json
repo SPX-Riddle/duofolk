@@ -1,0 +1,72 @@
+{
+  "request": {
+    "email": "user@example.com",
+    "purpose": "resetPassword",
+    "captchaToken": "Qm9ndXNDaGFsbGVuZ2Ux.38"
+  },
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "code": 200,
+        "message": "ok",
+        "data": null,
+        "traceId": "trace-1"
+      }
+    },
+    {
+      "status": 200,
+      "body": {
+        "code": 10010,
+        "message": "request rejected",
+        "data": null,
+        "traceId": "trace-1"
+      }
+    },
+    {
+      "status": 200,
+      "body": {
+        "code": 20019,
+        "message": "request rejected",
+        "data": null,
+        "traceId": "trace-1"
+      }
+    },
+    {
+      "status": 200,
+      "body": {
+        "code": 20020,
+        "message": "request rejected",
+        "data": null,
+        "traceId": "trace-1"
+      }
+    },
+    {
+      "status": 200,
+      "body": {
+        "code": 20003,
+        "message": "request rejected",
+        "data": null,
+        "traceId": "trace-1"
+      }
+    },
+    {
+      "status": 401,
+      "body": {
+        "code": 10001,
+        "message": "request rejected",
+        "data": null,
+        "traceId": "trace-1"
+      }
+    },
+    {
+      "status": 503,
+      "body": {
+        "code": 10002,
+        "message": "request rejected",
+        "data": null,
+        "traceId": "trace-1"
+      }
+    }
+  ]
+}

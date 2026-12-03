@@ -1,0 +1,6 @@
+{
+  "type": "authExpired",
+  "data": {
+    "reason": "sessionExpired"
+  }
+}

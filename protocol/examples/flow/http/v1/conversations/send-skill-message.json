@@ -1,0 +1,53 @@
+{
+  "request": {
+    "conversationId": "4201",
+    "clientRequestId": "skill-1",
+    "requestCreatedAt": "2026-10-30 08:00:00",
+    "content": {
+      "format": "markdown",
+      "text": "Hello from skill",
+      "mentions": [],
+      "attachmentIds": []
+    }
+  },
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "code": 200,
+        "message": "ok",
+        "data": {
+          "messageId": "5002"
+        },
+        "traceId": "trace-1"
+      }
+    },
+    {
+      "status": 200,
+      "body": {
+        "code": 10010,
+        "message": "request rejected",
+        "data": null,
+        "traceId": "trace-1"
+      }
+    },
+    {
+      "status": 401,
+      "body": {
+        "code": 10001,
+        "message": "request rejected",
+        "data": null,
+        "traceId": "trace-1"
+      }
+    },
+    {
+      "status": 503,
+      "body": {
+        "code": 10002,
+        "message": "request rejected",
+        "data": null,
+        "traceId": "trace-1"
+      }
+    }
+  ]
+}

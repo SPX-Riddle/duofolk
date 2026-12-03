@@ -1,0 +1,18 @@
+# Local development: services run on this machine, middleware in Docker.
+server:
+  port: ${SERVER_PORT:8083}
+management:
+  server:
+    port: ${MANAGEMENT_PORT:18083}
+spring:
+  data:
+    redis:
+      url: ${REDIS_URL:redis://localhost:8379}
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:8306}/${MYSQL_DATABASE:duofolk_admin}?connectionTimeZone=UTC
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:}
+duofolk:
+  public-base-url: ${PUBLIC_BASE_URL:http://localhost:8080}
+  user-service-url: ${USER_SERVICE_URL:http://localhost:8081}
+  chat-service-url: ${CHAT_SERVICE_URL:http://localhost:8082}

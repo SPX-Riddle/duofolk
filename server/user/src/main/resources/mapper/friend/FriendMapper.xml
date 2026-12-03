@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.user.friend.mapper.FriendMapper">
+    <!-- Both directions are inserted together; an existing row keeps its private remark. -->
+    <insert id="insertBoth">
+        INSERT INTO friend(user_id, friend_id, remark, automatic, created_at)
+        VALUES (#{a}, #{b}, #{aRemark}, #{automatic}, UTC_TIMESTAMP(3)),
+            (#{b}, #{a}, #{bRemark}, #{automatic}, UTC_TIMESTAMP(3))
+        ON DUPLICATE KEY UPDATE user_id = user_id
+    </insert>
+
+    <!-- A new Agent and each of its owner's users, both directions in one statement; existing rows are kept. -->
+    <insert id="insertAutomatic">
+        INSERT INTO friend(user_id, friend_id, remark, automatic, created_at) VALUES
+        <foreach collection="peers" item="peer" separator=",">
+            (#{peer}, #{user}, '', TRUE, UTC_TIMESTAMP(3)), (#{user}, #{peer}, '', TRUE, UTC_TIMESTAMP(3))
+        </foreach>
+        ON DUPLICATE KEY UPDATE user_id = user_id
+    </insert>
+
+    <delete id="deleteOne">
+        DELETE FROM friend WHERE user_id = #{userId} AND friend_id = #{friendId}
+    </delete>
+
+    <!-- Primary-key lookups only, so the delete locks the rows it removes and nothing else. -->
+    <delete id="deleteRows">
+        DELETE FROM friend WHERE (user_id, friend_id) IN
+        <foreach collection="rows" item="r" open="(" separator="," close=")">(#{r.userId}, #{r.friendId})</foreach>
+    </delete>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*) FROM friend WHERE user_id = #{userId} AND friend_id = #{friendId}
+    </select>
+
+    <select id="listRowsOf" resultType="com.duofolk.user.friend.entity.FriendDO">
+        SELECT user_id, friend_id FROM friend WHERE user_id = #{userId} OR friend_id = #{userId}
+    </select>
+
+    <select id="listPeers" resultType="com.duofolk.user.friend.entity.FriendPeerRow">
+        SELECT friend_id, remark FROM friend
+        WHERE user_id = #{userId} AND friend_id &gt; #{after} ORDER BY friend_id LIMIT #{limit}
+    </select>
+
+    <!-- Everything the friend directory caches for one page of users, in one statement. -->
+    <select id="directory" resultType="com.duofolk.user.friend.entity.FriendDirectoryRow">
+        SELECT u.id, u.status, u.status_version, u.relation_version, f.friend_id, f.remark
+        FROM `user` u LEFT JOIN friend f ON f.user_id = u.id
+        WHERE u.id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY u.id, f.friend_id
+    </select>
+
+    <!-- Each user with its versions and its rows for the given friends only, in one statement. -->
+    <select id="edges" resultType="com.duofolk.user.friend.entity.FriendDirectoryRow">
+        SELECT u.id, u.status, u.status_version, u.relation_version, f.friend_id, f.remark
+        FROM `user` u LEFT JOIN friend f ON f.user_id = u.id AND f.friend_id IN
+        <foreach collection="friendIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        WHERE u.id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY u.id, f.friend_id
+    </select>
+
+    <select id="listPairs" resultType="com.duofolk.user.friend.entity.FriendDO">
+        SELECT user_id, friend_id, remark, automatic, created_at FROM friend WHERE (user_id, friend_id) IN
+        <foreach collection="pairs" item="p" open="(" separator="," close=")">(#{p.userId}, #{p.friendId})</foreach>
+    </select>
+
+    <update id="updateRemark">
+        UPDATE friend SET remark = #{remark} WHERE user_id = #{userId} AND friend_id = #{friendId}
+    </update>
+</mapper>

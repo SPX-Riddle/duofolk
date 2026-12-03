@@ -1,0 +1,3 @@
+org.springframework.boot.EnvironmentPostProcessor=\
+com.duofolk.common.core.config.PublicUrlBasePath,\
+com.duofolk.common.core.config.MiddlewareHealthDefaults

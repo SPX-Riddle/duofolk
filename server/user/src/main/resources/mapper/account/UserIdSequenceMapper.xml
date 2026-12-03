@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.user.account.mapper.UserIdSequenceMapper">
+    <!-- A short separate transaction keeps the row lock brief. -->
+    <update id="advance">
+        UPDATE user_id_sequence SET issued_value = issued_value + #{step} WHERE singleton_id = 1
+    </update>
+
+    <select id="selectValue" resultType="long">
+        SELECT issued_value FROM user_id_sequence WHERE singleton_id = 1
+    </select>
+</mapper>

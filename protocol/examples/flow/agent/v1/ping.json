@@ -1,0 +1,11 @@
+{
+  "type": "ping",
+  "data": {
+    "activeTurns": [
+      {
+        "conversationId": "4201",
+        "turnId": "7001"
+      }
+    ]
+  }
+}

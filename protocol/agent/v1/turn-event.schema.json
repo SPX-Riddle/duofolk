@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "agent/v1/turn-event.schema.json",
+  "type": "object",
+  "required": [
+    "type",
+    "data"
+  ],
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "turnEvent"
+    },
+    "id": {
+      "type": "string"
+    },
+    "replyTo": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "conversationId",
+        "turnId",
+        "kind",
+        "streamSeq",
+        "text"
+      ],
+      "properties": {
+        "conversationId": {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        },
+        "turnId": {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        },
+        "kind": {
+          "enum": [
+            "text",
+            "thinking",
+            "tool"
+          ]
+        },
+        "streamSeq": {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        },
+        "text": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

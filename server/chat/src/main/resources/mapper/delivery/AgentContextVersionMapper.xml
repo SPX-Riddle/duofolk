@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.chat.delivery.mapper.AgentContextVersionMapper">
+    <insert id="insertFirstIgnore">
+        INSERT IGNORE INTO agent_context_version(conversation_id, agent_id, context_epoch, context_key, from_seq,
+            context_seq, created_at)
+        VALUES (#{conversationId}, #{agentId}, 1, #{contextKey}, 1, 0, #{now})
+    </insert>
+
+    <!-- The first version of each Agent whose context is still at epoch 1; each key is (agentId, contextKey). -->
+    <insert id="insertFirstIgnoreAll">
+        INSERT IGNORE INTO agent_context_version(conversation_id, agent_id, context_epoch, context_key, from_seq,
+            context_seq, created_at) VALUES
+        <foreach collection="versions" item="v" separator=",">
+            (#{conversationId}, #{v.agentId}, 1, #{v.contextKey}, 1, 0, #{now})
+        </foreach>
+    </insert>
+
+    <select id="find" resultType="com.duofolk.chat.delivery.entity.AgentContextVersionDO">
+        SELECT conversation_id, agent_id, context_epoch, context_key, from_seq, to_seq, context_seq, created_at
+        FROM agent_context_version
+        WHERE conversation_id = #{conversationId} AND agent_id = #{agentId} AND context_epoch = #{epoch}
+    </select>
+
+    <update id="raiseContextSeq">
+        UPDATE agent_context_version SET context_seq = GREATEST(context_seq, #{seq})
+        WHERE conversation_id = #{conversationId} AND agent_id = #{agentId} AND context_epoch = #{epoch}
+    </update>
+
+    <update id="close">
+        UPDATE agent_context_version SET to_seq = #{toSeq}
+        WHERE conversation_id = #{conversationId} AND agent_id = #{agentId} AND context_epoch = #{epoch}
+    </update>
+
+    <!-- Closes each context at its current epoch; a context is (agentId, contextEpoch). -->
+    <update id="closeAll">
+        UPDATE agent_context_version SET to_seq = #{toSeq} WHERE conversation_id = #{conversationId}
+        AND (agent_id, context_epoch) IN
+        <foreach collection="contexts" item="c" open="(" separator="," close=")">(#{c.agentId}, #{c.contextEpoch})</foreach>
+    </update>
+
+    <insert id="insertVersions">
+        INSERT INTO agent_context_version(conversation_id, agent_id, context_epoch, context_key, from_seq,
+            context_seq, created_at) VALUES
+        <foreach collection="versions" item="v" separator=",">
+            (#{v.conversationId}, #{v.agentId}, #{v.contextEpoch}, #{v.contextKey}, #{v.fromSeq}, #{v.contextSeq},
+            #{v.createdAt})
+        </foreach>
+    </insert>
+
+    <insert id="insertVersion">
+        INSERT INTO agent_context_version(conversation_id, agent_id, context_epoch, context_key, from_seq,
+            context_seq, created_at)
+        VALUES (#{conversationId}, #{agentId}, #{contextEpoch}, #{contextKey}, #{fromSeq}, #{contextSeq}, #{createdAt})
+    </insert>
+</mapper>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Findings accepted for the whole code base, each with its reason. -->
+<FindBugsFilter xmlns="https://github.com/spotbugs/filter/3.0.0">
+  <!-- Spring injects shared collaborators (mappers, MeterRegistry, JsonMapper) through constructors;
+       storing them is intended, and records expose their components by design. -->
+  <Match><Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/></Match>
+  <!-- The incoming traceparent is parsed by Traceparent and replaced when invalid before it is echoed. -->
+  <Match><Class name="com.duofolk.common.web.RequestContextFilter"/><Bug pattern="HRS_REQUEST_PARAMETER_TO_HTTP_HEADER"/></Match>
+  <!-- Agent prompts are sent over the network and must use \n on every platform. -->
+  <Match><Class name="com.duofolk.chat.delivery.TurnPrompts"/><Bug pattern="VA_FORMAT_STRING_USES_NEWLINE"/></Match>
+  <!-- Spring-managed classes are non-final so they can be proxied. Constructors still validate configuration and
+       fail fast; these beans own no finalizers, so the finalizer-attack path does not apply. -->
+  <Match><Bug pattern="CT_CONSTRUCTOR_THROW"/></Match>
+</FindBugsFilter>

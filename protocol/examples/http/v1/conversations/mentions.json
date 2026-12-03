@@ -1,0 +1,57 @@
+{
+  "request": {
+    "conversationId": "4201",
+    "afterSeq": "10",
+    "limit": 50
+  },
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "code": 200,
+        "message": "ok",
+        "data": {
+          "items": [
+            {
+              "messageId": "5003",
+              "seq": "12"
+            },
+            {
+              "messageId": "5007",
+              "seq": "19"
+            }
+          ],
+          "hasMore": false
+        },
+        "traceId": "trace-1"
+      }
+    },
+    {
+      "status": 200,
+      "body": {
+        "code": 10010,
+        "message": "request rejected",
+        "data": null,
+        "traceId": "trace-1"
+      }
+    },
+    {
+      "status": 401,
+      "body": {
+        "code": 10001,
+        "message": "request rejected",
+        "data": null,
+        "traceId": "trace-1"
+      }
+    },
+    {
+      "status": 503,
+      "body": {
+        "code": 10002,
+        "message": "request rejected",
+        "data": null,
+        "traceId": "trace-1"
+      }
+    }
+  ]
+}

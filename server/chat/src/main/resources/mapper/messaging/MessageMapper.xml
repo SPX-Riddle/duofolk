@@ -1,0 +1,391 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.chat.messaging.mapper.MessageMapper">
+    <sql id="columns">
+        conversation_id, id, seq, kind, sender_id, sender_type, content, mentions, status, message_version,
+        request_kind, client_request_id, request_digest, turn_id, sent_at, trigger_message_id, quote_message_id,
+        fanout_state
+    </sql>
+
+    <!-- System messages carry JSON content and no sender. -->
+    <insert id="insertSystemMessages">
+        INSERT INTO message(conversation_id, id, seq, kind, content, mentions, sent_at) VALUES
+        <foreach collection="rows" item="m" separator=",">
+            (#{m.conversationId}, #{m.id}, #{m.seq}, 'system', #{m.content}, '[]', #{m.sentAt})
+        </foreach>
+    </insert>
+
+    <!--
+        A send's one statement: the checks read the rows as they are now and keep them shared-locked for the
+        statement, so a membership change that holds the conversation row commits entirely before or after it.
+        knownGroup: the conversation is a group (its kind never changes), and the checks read only the sender's and
+        the mentioned members' rows and the chat_group row. The changes a group send races still write one of them
+        (a removal deletes the member row, dissolving writes chat_group), so they still commit entirely before or
+        after it; but the send no longer queues behind the conversation row's update after every delivery
+        (markDelivered). Member rows come before chat_group, the order in which a removal writes them.
+    -->
+    <sql id="insertAllowed">
+        INSERT INTO message(conversation_id, id, seq, kind, sender_id, sender_type, content, mentions,
+            request_kind, client_request_id, request_digest, turn_id, trigger_message_id, quote_message_id, sent_at)
+        SELECT #{row.conversationId}, #{row.id}, #{row.seq}, 'user', #{row.senderId}, #{row.senderType},
+            #{row.content}, #{row.mentions}, #{row.requestKind}, #{row.clientRequestId}, #{row.requestDigest},
+            #{row.turnId}, #{row.triggerMessageId}, #{row.quoteMessageId}, #{row.sentAt}
+        <choose>
+            <when test="knownGroup">
+                FROM conversation_member m
+                STRAIGHT_JOIN chat_group g ON g.conversation_id = m.conversation_id
+                WHERE m.conversation_id = #{row.conversationId} AND m.user_id = #{row.senderId}
+                  AND g.status = 'active'
+            </when>
+            <otherwise>
+                FROM conversation c
+                JOIN conversation_member m ON m.conversation_id = c.id AND m.user_id = #{row.senderId}
+                LEFT JOIN chat_group g ON g.conversation_id = c.id
+                WHERE c.id = #{row.conversationId}
+                  AND ((c.kind = 'direct' AND c.relationship_active
+                      AND NOT EXISTS (SELECT 1 FROM chat_lifecycle_gate lg
+                        WHERE lg.user_id = IF(c.first_user_id = #{row.senderId}, c.second_user_id, c.first_user_id)
+                          AND lg.status = 'deactivated'))
+                    OR (c.kind = 'group' AND g.status = 'active')
+                    <if test="replyInSystem">OR c.kind = 'system'</if>)
+                  <if test="groupOnly">AND c.kind = 'group'</if>
+            </otherwise>
+        </choose>
+          <if test="!mentioned.isEmpty()">
+          AND (SELECT COUNT(*) FROM conversation_member x WHERE x.conversation_id = m.conversation_id AND x.user_id IN
+            <foreach collection="mentioned" item="id" open="(" separator="," close=")">#{id}</foreach>
+          ) = ${mentioned.size()}
+          </if>
+    </sql>
+
+    <insert id="insertIfAllowed">
+        <bind name="knownGroup" value="false"/>
+        <include refid="insertAllowed"/>
+    </insert>
+
+    <sql id="sentMembers">
+        SELECT k.inserted, (SELECT kind FROM conversation WHERE id = #{row.conversationId}) AS conversation_kind,
+            cm.conversation_id, cm.user_id, cm.membership_id, cm.role, cm.visible_from_seq, cm.read_seq,
+            cm.hidden_at_seq, cm.joined_at, cm.user_type, cm.owner_id, cm.last_mention_seq
+        FROM (SELECT ROW_COUNT() AS inserted) k
+        LEFT JOIN conversation_member cm ON k.inserted &gt; 0 AND cm.conversation_id = #{row.conversationId}
+            AND cm.visible_from_seq &lt;= #{row.seq}
+    </sql>
+
+    <!--
+        insertIfAllowed and, in the same round trip, the members who see the message and the conversation's kind: one
+        row with inserted = 0 when the insert wrote nothing, otherwise one row per member (no member columns when none
+        sees it yet).
+        ROW_COUNT() is the insert's. Two statements in one request need allowMultiQueries (application.yml).
+    -->
+    <select id="insertReadingMembers" resultType="com.duofolk.chat.messaging.entity.SentMemberDO"
+            flushCache="true" useCache="false">
+        <include refid="insertAllowed"/>;
+        <include refid="sentMembers"/>
+    </select>
+
+    <resultMap id="sentMember" type="com.duofolk.chat.messaging.entity.SentMemberDO" autoMapping="true"/>
+    <resultMap id="quotedSource" type="com.duofolk.chat.messaging.entity.MessageDO" autoMapping="true"/>
+
+    <!--
+        A send that quotes (and has no attachments): insertReadingMembers, its message_quote rows and the sources it
+        renders, in one request and one transaction, so the message and its quote rows are written together or not
+        at all. The insert also requires every source to be quotable by the sender (listQuotableBy). The sources are
+        read after it in the same transaction, which sees them as the insert's check did: when the insert wrote
+        nothing, fewer sources than ids tell that the quotes refused it.
+        A statement that fails stops the request and leaves the transaction open: the caller runs it on one
+        connection and rolls back there (rollBack) before the connection returns to the pool.
+    -->
+    <select id="insertQuoting" resultMap="sentMember,quotedSource" flushCache="true" useCache="false">
+        <bind name="conversationId" value="row.conversationId"/>
+        <bind name="viewer" value="row.senderId"/>
+        <bind name="replyInSystem" value="false"/>
+        <bind name="quoteCount" value="ids.size()"/>
+        START TRANSACTION;
+        <include refid="insertAllowed"/>
+          AND (SELECT COUNT(*) FROM message s
+              JOIN conversation_member v ON v.conversation_id = m.conversation_id AND v.user_id = m.user_id
+              WHERE s.conversation_id = m.conversation_id AND <include refid="quotable"/>) = #{quoteCount};
+        <include refid="sentMembers"/>;
+        INSERT INTO message_quote(conversation_id, message_id, quote_index, source_message_id)
+        SELECT n.conversation_id, n.id, q.quote_index, q.source_message_id
+        FROM message n
+        JOIN (<foreach collection="ids" item="id" index="quoteIndex" separator=" UNION ALL ">
+            SELECT #{quoteIndex} AS quote_index, #{id} AS source_message_id</foreach>) q
+        WHERE n.conversation_id = #{row.conversationId} AND n.id = #{row.id};
+        <include refid="quotableSources"/>;
+        COMMIT
+    </select>
+
+    <!-- Ends the transaction a failed insertQuoting left open on this connection. -->
+    <update id="rollBack">
+        ROLLBACK
+    </update>
+
+    <!-- Only after an insert wrote nothing: each condition it checked, and an earlier attempt's message. -->
+    <select id="selectSendCheck" resultType="com.duofolk.chat.messaging.entity.SendCheckDO">
+        SELECT c.kind AS kind, COALESCE(c.relationship_active, FALSE) AS relationshipActive,
+            g.status AS groupStatus, m.user_id IS NOT NULL AS member,
+            EXISTS (SELECT 1 FROM chat_lifecycle_gate lg WHERE c.kind = 'direct'
+                AND lg.user_id = IF(c.first_user_id = #{senderId}, c.second_user_id, c.first_user_id)
+                AND lg.status = 'deactivated') AS peerDeactivated,
+            <choose>
+                <when test="mentioned.isEmpty()">0</when>
+                <otherwise>
+                    (SELECT COUNT(*) FROM conversation_member x WHERE x.conversation_id = k.id AND x.user_id IN
+                    <foreach collection="mentioned" item="id" open="(" separator="," close=")">#{id}</foreach>)
+                </otherwise>
+            </choose> AS mentionedMembers,
+            r.id AS retainedId, r.seq AS retainedSeq, r.sent_at AS retainedSentAt, r.request_digest AS retainedDigest
+        FROM (SELECT #{conversationId} AS id) k
+        LEFT JOIN conversation c ON c.id = k.id
+        LEFT JOIN conversation_member m ON m.conversation_id = k.id AND m.user_id = #{senderId}
+        LEFT JOIN chat_group g ON g.conversation_id = k.id
+        LEFT JOIN message r ON r.conversation_id = k.id AND r.sender_id = #{senderId}
+            AND r.request_kind = #{requestKind} AND r.client_request_id = #{clientRequestId}
+    </select>
+
+    <update id="updateContent">
+        UPDATE message SET content = #{content} WHERE conversation_id = #{conversationId} AND id = #{id}
+    </update>
+
+    <select id="lockById" resultType="com.duofolk.chat.messaging.entity.MessageDO">
+        SELECT <include refid="columns"/> FROM message
+        WHERE conversation_id = #{conversationId} AND id = #{id} FOR UPDATE
+    </select>
+
+    <!-- The recall's first statement: it decides on the message as it is now and holds it until the commit. -->
+    <select id="lockForRecall" resultType="com.duofolk.chat.messaging.entity.RecallTargetDO">
+        SELECT m.conversation_id, m.id, m.seq, m.kind, m.sender_id, m.sender_type, m.status, m.message_version,
+            m.turn_id, m.sent_at,
+            a.visible_from_seq AS actor_visible_from, s.visible_from_seq AS sender_visible_from,
+            s.owner_id AS sender_owner_id,
+            (SELECT GROUP_CONCAT(q.message_id) FROM message_quote q
+                WHERE q.conversation_id = m.conversation_id AND q.source_message_id = m.id) AS quoting_ids
+        FROM message m
+        LEFT JOIN conversation_member a ON a.conversation_id = m.conversation_id AND a.user_id = #{actorId}
+        LEFT JOIN conversation_member s ON s.conversation_id = m.conversation_id AND s.user_id = m.sender_id
+        WHERE m.conversation_id = #{conversationId} AND m.id = #{id}
+        FOR UPDATE OF m
+    </select>
+
+    <!-- One statement for every derived table; a message has quotes or forwarded entries, never both. -->
+    <delete id="deleteDerived">
+        DELETE r, f, q, t FROM message m
+        LEFT JOIN message_reaction r ON r.conversation_id = m.conversation_id AND r.message_id = m.id
+        LEFT JOIN message_forward_entry f ON f.conversation_id = m.conversation_id AND f.message_id = m.id
+        LEFT JOIN message_quote q ON q.conversation_id = m.conversation_id AND q.message_id = m.id
+        LEFT JOIN turn_thinking t ON t.conversation_id = m.conversation_id AND t.turn_id = m.turn_id
+        WHERE m.conversation_id = #{conversationId} AND m.id = #{id}
+    </delete>
+
+    <update id="incrementVersions">
+        UPDATE message SET message_version = message_version + 1
+        WHERE conversation_id = #{conversationId} AND id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </update>
+
+    <select id="countVisibleBy" resultType="long">
+        SELECT COUNT(*) FROM message m
+        JOIN conversation_member cm ON cm.conversation_id = m.conversation_id AND cm.user_id = #{viewer}
+        WHERE m.conversation_id = #{conversationId} AND m.id = #{id} AND m.seq &gt;= cm.visible_from_seq
+    </select>
+
+    <select id="selectSender" resultType="com.duofolk.chat.messaging.entity.MessageDO">
+        SELECT conversation_id, id, sender_id, sender_type, turn_id, sent_at, status, kind, seq, message_version
+        FROM message WHERE conversation_id = #{conversationId} AND id = #{id}
+    </select>
+
+    <select id="selectVisible" resultType="com.duofolk.chat.messaging.entity.MessageDO">
+        SELECT <include refid="columns"/> FROM message
+        WHERE conversation_id = #{conversationId} AND id = #{id} AND seq &gt;= #{visibleFromSeq}
+    </select>
+
+    <select id="countVisibleSince" resultType="long">
+        SELECT COUNT(*) FROM message
+        WHERE conversation_id = #{conversationId} AND id = #{id} AND seq &gt;= #{visibleFromSeq}
+    </select>
+
+    <!--
+        Sources before the member joined, deleted for them or expired are not quotable; one statement answers for
+        every source of a send, with the member's row.
+    -->
+    <sql id="quotable">
+        s.id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+          AND s.kind = 'user' AND s.status = 'normal' AND s.seq &gt;= v.visible_from_seq AND s.sent_at &gt; #{cutoff}
+          AND NOT EXISTS(SELECT 1 FROM message_deletion d
+              WHERE d.conversation_id = s.conversation_id AND d.message_id = s.id AND d.user_id = v.user_id)
+    </sql>
+
+    <sql id="quotableSources">
+        SELECT s.conversation_id, s.id, s.seq, s.kind, s.sender_id, s.sender_type, s.content, s.mentions, s.status,
+            s.message_version, s.request_kind, s.client_request_id, s.request_digest, s.turn_id, s.sent_at,
+            s.trigger_message_id, s.quote_message_id, s.fanout_state
+        FROM message s
+        JOIN conversation_member v ON v.conversation_id = s.conversation_id AND v.user_id = #{viewer}
+        WHERE s.conversation_id = #{conversationId} AND <include refid="quotable"/>
+    </sql>
+
+    <select id="listQuotableBy" resultType="com.duofolk.chat.messaging.entity.MessageDO">
+        <include refid="quotableSources"/>
+    </select>
+
+    <!-- Deleted and expired sources are not quotable. -->
+    <select id="selectQuotable" resultType="com.duofolk.chat.messaging.entity.MessageDO">
+        SELECT <include refid="columns"/> FROM message m
+        WHERE m.conversation_id = #{conversationId} AND m.id = #{id} AND m.kind = 'user'
+          AND m.status = 'normal' AND m.seq &gt;= #{visibleFromSeq} AND m.sent_at &gt; #{cutoff}
+          AND NOT EXISTS(SELECT 1 FROM message_deletion d
+              WHERE d.conversation_id = m.conversation_id AND d.message_id = m.id AND d.user_id = #{userId})
+    </select>
+
+    <select id="listByIds" resultType="com.duofolk.chat.messaging.entity.MessageDO">
+        SELECT <include refid="columns"/> FROM message
+        WHERE conversation_id = #{conversationId} AND id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <!-- Messages are always read through their conversation key. -->
+    <select id="listHistory" resultType="com.duofolk.chat.messaging.entity.MessageDO">
+        SELECT <include refid="columns"/> FROM message
+        WHERE conversation_id = #{conversationId} AND seq &gt;= #{low} AND seq &lt;= #{high}
+        ORDER BY seq
+        <choose>
+            <when test="ascending">ASC</when>
+            <otherwise>DESC</otherwise>
+        </choose>
+        LIMIT #{limit}
+    </select>
+
+    <select id="listForFanout" resultType="com.duofolk.chat.messaging.entity.MessageDO">
+        SELECT <include refid="columns"/> FROM message
+        WHERE conversation_id = #{conversationId} AND seq &gt; #{afterSeq}
+        ORDER BY seq LIMIT #{limit}
+    </select>
+
+    <!-- Bounded by the conversation's (conversation_id, seq) key: only the unread range is read. -->
+    <select id="listMentions" resultType="com.duofolk.chat.messaging.entity.MessageDO">
+        SELECT m.conversation_id, m.id, m.seq FROM message m
+        WHERE m.conversation_id = #{conversationId} AND m.seq &gt;= #{start} AND m.kind = 'user'
+          AND m.status = 'normal' AND m.sender_id &lt;&gt; #{userId} AND m.sent_at &gt; #{cutoff}
+          AND (JSON_CONTAINS(m.mentions, JSON_QUOTE(#{userIdText}))
+               OR (m.sender_type = 'human' AND JSON_CONTAINS(m.mentions, '"all"')))
+          AND NOT EXISTS(SELECT 1 FROM message_deletion d
+              WHERE d.conversation_id = m.conversation_id AND d.message_id = m.id AND d.user_id = #{userId})
+        ORDER BY m.seq LIMIT #{limit}
+    </select>
+
+    <select id="selectRetainedRequest" resultType="com.duofolk.chat.messaging.entity.MessageDO">
+        SELECT conversation_id, id, seq, sent_at, request_digest FROM message
+        WHERE conversation_id = #{conversationId} AND sender_id = #{senderId}
+          AND request_kind = #{requestKind} AND client_request_id = #{clientRequestId}
+    </select>
+
+    <update id="incrementVersion">
+        UPDATE message SET message_version = message_version + 1
+        WHERE conversation_id = #{conversationId} AND id = #{id}
+    </update>
+
+    <update id="recall">
+        UPDATE message SET status = 'recalled', content = NULL, mentions = '[]', fanout_state = 0,
+            message_version = message_version + 1
+        WHERE conversation_id = #{conversationId} AND id = #{id}
+    </update>
+
+    <!--
+        What a delivery writes once the receivers have the message, in one round trip: the message delivered (at the
+        version it was delivered at), and for a new message the conversation's last_seq, activity time and @all
+        marker, the sender's read position and the mentioned members' markers, then its search index task. The
+        conversation row is locked first, as every conversation mutation does. last_seq and the markers only rise:
+        a message with a lower number may be delivered after one with a higher number.
+    -->
+    <update id="markDelivered">
+        UPDATE
+        <choose>
+            <when test="raise">conversation c STRAIGHT_JOIN message m ON m.conversation_id = c.id</when>
+            <otherwise>message m</otherwise>
+        </choose>
+        <if test="reader != null">
+            LEFT JOIN conversation_member r ON r.conversation_id = m.conversation_id AND r.user_id = #{reader}
+        </if>
+        SET m.fanout_state = IF(m.message_version = #{version}, 1, m.fanout_state)
+        <if test="raise">
+            , c.last_seq = GREATEST(c.last_seq, m.seq), c.updated_at = UTC_TIMESTAMP(3)
+            <if test="mentionAll">, c.last_mention_all_seq = GREATEST(c.last_mention_all_seq, m.seq)</if>
+        </if>
+        <if test="reader != null">, r.read_seq = GREATEST(r.read_seq, m.seq)</if>
+        WHERE m.conversation_id = #{conversationId} AND m.id = #{id}
+        <if test="!mentioned.isEmpty()">;
+            UPDATE conversation_member SET last_mention_seq = GREATEST(last_mention_seq, #{seq})
+            WHERE conversation_id = #{conversationId} AND user_id IN
+            <foreach collection="mentioned" item="user" open="(" separator="," close=")">#{user}</foreach>
+        </if>
+        <if test="sentAt != null">;
+            INSERT INTO message_index_task(conversation_id, message_id, version, sent_at, operation, next_attempt_at)
+            VALUES (#{conversationId}, #{id}, #{version}, #{sentAt}, 'upsert', UTC_TIMESTAMP(3))
+            ON DUPLICATE KEY UPDATE
+                operation = IF(VALUES(version) &gt;= version, VALUES(operation), operation),
+                version = GREATEST(version, VALUES(version)), state = 'pending',
+                next_attempt_at = UTC_TIMESTAMP(3)
+        </if>
+    </update>
+
+    <update id="markAllFannedOut">
+        UPDATE message SET fanout_state = 1
+        WHERE conversation_id = #{conversationId} AND (id, message_version) IN
+        <foreach collection="rows" item="r" open="(" separator="," close=")">(#{r.id}, #{r.messageVersion})</foreach>
+    </update>
+
+    <!-- Messages committed but not yet delivered, oldest first; the ID is time-ordered. -->
+    <select id="listUndelivered" resultType="com.duofolk.chat.messaging.entity.MessageDO">
+        SELECT conversation_id, id FROM message
+        WHERE fanout_state = 0 AND id &lt; #{beforeId} ORDER BY id LIMIT #{limit}
+    </select>
+
+    <select id="selectMessage" resultType="com.duofolk.chat.messaging.entity.MessageDO">
+        SELECT <include refid="columns"/> FROM message WHERE conversation_id = #{conversationId} AND id = #{id}
+    </select>
+
+    <!-- Newest first: the prompt keeps the most recent entries of the Agent's context window. -->
+    <select id="listTurnHistory" resultType="com.duofolk.chat.messaging.entity.MessageDO">
+        SELECT <include refid="columns"/> FROM message m
+        WHERE conversation_id = #{conversationId} AND seq &gt;= #{fromSeq} AND seq &lt; #{beforeSeq} AND kind = 'user'
+          AND status = 'normal' AND sent_at &gt; #{cutoff}
+          AND NOT EXISTS (SELECT 1 FROM message_deletion d
+            WHERE d.conversation_id = m.conversation_id AND d.message_id = m.id AND d.user_id = #{agentId})
+        ORDER BY seq DESC LIMIT #{limit}
+    </select>
+
+    <select id="countLive" resultType="long">
+        SELECT COUNT(*) FROM message
+        WHERE conversation_id = #{conversationId} AND id = #{id} AND status = 'normal' AND sent_at &gt; #{cutoff}
+    </select>
+
+    <!-- The viewer is a member who can see the live message and has not deleted it. -->
+    <select id="countVisibleTo" resultType="long">
+        SELECT COUNT(*) FROM message m
+        JOIN conversation_member cm ON cm.conversation_id = m.conversation_id AND cm.user_id = #{viewer}
+        WHERE m.conversation_id = #{conversationId} AND m.id = #{id} AND m.seq &gt;= cm.visible_from_seq
+          AND m.status = 'normal' AND m.sent_at &gt; #{cutoff}
+          AND NOT EXISTS(SELECT 1 FROM message_deletion d
+            WHERE d.conversation_id = m.conversation_id AND d.message_id = m.id AND d.user_id = #{viewer})
+    </select>
+
+    <select id="listRetainedMonths" resultType="string">
+        SELECT DISTINCT DATE_FORMAT(sent_at, '%Y-%m') AS month FROM message
+        WHERE kind = 'user' AND sent_at &gt; TIMESTAMPADD(YEAR, -#{years}, UTC_TIMESTAMP(3))
+    </select>
+
+    <!-- Rebuild cursor over every conversation; the only message scan without a conversation key. -->
+    <select id="listForIndex" resultType="com.duofolk.chat.messaging.entity.MessageDO">
+        SELECT conversation_id, id, sent_at, message_version FROM message
+        WHERE (conversation_id &gt; #{cursorConversation}
+            OR (conversation_id = #{cursorConversation} AND id &gt; #{cursorMessage}))
+          AND kind = 'user'
+        ORDER BY conversation_id, id LIMIT 200
+    </select>
+
+    <select id="countBetween" resultType="long">
+        SELECT COUNT(*) FROM message WHERE sent_at &gt;= #{from} AND sent_at &lt; #{to}
+    </select>
+</mapper>

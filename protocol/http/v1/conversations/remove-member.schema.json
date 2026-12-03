@@ -1,0 +1,190 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "http/v1/conversations/remove-member.schema.json",
+  "type": "object",
+  "required": [
+    "request",
+    "responses"
+  ],
+  "properties": {
+    "request": {
+      "type": "object",
+      "properties": {
+        "conversationId": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*$"
+        },
+        "userId": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*$"
+        }
+      },
+      "required": [
+        "conversationId",
+        "userId"
+      ]
+    },
+    "responses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "status",
+          "body"
+        ],
+        "properties": {
+          "status": {
+            "enum": [
+              200,
+              401,
+              503
+            ]
+          },
+          "body": {
+            "$ref": "../../../common/response.schema.json",
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "code": {
+                      "const": 200
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "data": {
+                      "type": "null"
+                    }
+                  }
+                },
+                "else": {
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "object",
+                          "required": [],
+                          "properties": {
+                            "retryAfterSeconds": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "reason": {
+                              "type": "string"
+                            },
+                            "bannedAt": {
+                              "$ref": "../../../common/timestamp.schema.json"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": 401
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "properties": {
+                "body": {
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        10001,
+                        10003
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": 503
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "properties": {
+                "body": {
+                  "properties": {
+                    "code": {
+                      "const": 10002
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": 200
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "properties": {
+                "body": {
+                  "properties": {
+                    "code": {
+                      "not": {
+                        "enum": [
+                          10001,
+                          10002,
+                          10003
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "minItems": 2
+    }
+  },
+  "xErrors": [
+    200,
+    401,
+    503
+  ],
+  "x-credentials": [
+    "humanSession"
+  ],
+  "x-skill": false,
+  "x-method": "DELETE",
+  "x-path": "/api/v1/conversations/{conversationId}/members/{userId}"
+}

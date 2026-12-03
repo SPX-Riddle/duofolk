@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.user.search.mapper.UserSearchStateMapper">
+    <sql id="columns">singleton_id, index_name, scan_id, ready</sql>
+
+    <select id="findSingleton" resultType="com.duofolk.user.search.entity.UserSearchStateDO">
+        SELECT <include refid="columns"/> FROM user_search_state WHERE singleton_id = 1
+    </select>
+
+    <update id="reset">
+        UPDATE user_search_state SET index_name = #{indexName}, scan_id = 0, ready = FALSE WHERE singleton_id = 1
+    </update>
+
+    <update id="setScan">
+        UPDATE user_search_state SET scan_id = #{scanId} WHERE singleton_id = 1
+    </update>
+
+    <update id="setReady">
+        UPDATE user_search_state SET scan_id = #{scanId}, ready = TRUE WHERE singleton_id = 1
+    </update>
+
+    <update id="disable">
+        UPDATE user_search_state SET ready = FALSE, scan_id = 0 WHERE singleton_id = 1
+    </update>
+</mapper>

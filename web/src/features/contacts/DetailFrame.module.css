@@ -1,0 +1,10 @@
+.cbook-detail {
+  max-width: 500px;
+  margin: 0 auto;
+  padding: 56px 38px 50px;
+}
+@media (max-width: 767px) {
+  .cbook-detail {
+    padding: 20px 18px 40px;
+  }
+}

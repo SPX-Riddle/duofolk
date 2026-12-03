@@ -1,0 +1,8 @@
+{
+  "code": 200,
+  "message": "ok",
+  "data": {
+    "messageId": "5001"
+  },
+  "traceId": "trace-1"
+}

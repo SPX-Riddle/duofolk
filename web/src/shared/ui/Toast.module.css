@@ -1,0 +1,47 @@
+.toast-floating {
+  position: fixed;
+  z-index: 100;
+  top: 84px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: max-content;
+  max-width: min(440px, calc(100% - 32px));
+  padding: 8px 6px 8px 14px;
+  color: var(--ink);
+  background: var(--surface);
+}
+.toast-floating > span:nth-child(2) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.toast-floating > span:first-child {
+  color: var(--primary);
+}
+.toast-floating.toast-error > span:first-child {
+  color: var(--danger);
+}
+.toast-floating.toast-warning > span:first-child {
+  color: var(--warning);
+}
+.toast-floating > button {
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  font-size: 18px;
+}
+@media (max-width: 767px) {
+  .toast-floating {
+    top: 76px;
+  }
+  .toast-floating > button {
+    flex-basis: 44px;
+    width: 44px;
+    height: 44px;
+  }
+}

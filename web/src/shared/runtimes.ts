@@ -1,0 +1,17 @@
+export const runtimeNames: Record<string, string> = {
+  codex: 'Codex',
+  claude: 'Claude',
+  opencode: 'OpenCode',
+  pi: 'Pi',
+  openclaw: 'OpenClaw',
+  dsh: 'DSH',
+  codebuddy: 'CodeBuddy',
+  qwen: 'Qwen Code',
+  kimi: 'Kimi Code',
+  copilot: 'Copilot',
+  kilo: 'Kilo Code',
+  goose: 'Goose',
+  vibe: 'Mistral Vibe',
+  hermes: 'Hermes',
+  cursor: 'Cursor',
+};

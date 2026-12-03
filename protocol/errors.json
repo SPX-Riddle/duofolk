@@ -1,0 +1,460 @@
+{
+  "version": "0.0.4",
+  "errors": [
+    {
+      "code": 10001,
+      "name": "AUTH_REQUIRED",
+      "owner": "common",
+      "description": "Human session is required or no longer valid.",
+      "data": []
+    },
+    {
+      "code": 10002,
+      "name": "AUTH_SERVICE_UNAVAILABLE",
+      "owner": "common",
+      "description": "Authentication state cannot be checked temporarily.",
+      "data": []
+    },
+    {
+      "code": 10003,
+      "name": "CREDENTIAL_INVALID",
+      "owner": "common",
+      "description": "Credential is invalid.",
+      "data": []
+    },
+    {
+      "code": 10004,
+      "name": "CREDENTIAL_NOT_ALLOWED",
+      "owner": "common",
+      "description": "Credential cannot perform this operation.",
+      "data": []
+    },
+    {
+      "code": 10005,
+      "name": "NOT_FOUND",
+      "owner": "common",
+      "description": "The requested resource does not exist or is not visible.",
+      "data": []
+    },
+    {
+      "code": 10006,
+      "name": "RATE_LIMITED",
+      "owner": "common",
+      "description": "The request rate is limited.",
+      "data": []
+    },
+    {
+      "code": 10007,
+      "name": "INTERNAL",
+      "owner": "common",
+      "description": "An internal failure occurred.",
+      "data": []
+    },
+    {
+      "code": 10008,
+      "name": "UNAVAILABLE",
+      "owner": "common",
+      "description": "The service is temporarily unavailable.",
+      "data": []
+    },
+    {
+      "code": 10009,
+      "name": "FORBIDDEN",
+      "owner": "common",
+      "description": "The operation is not permitted.",
+      "data": []
+    },
+    {
+      "code": 10010,
+      "name": "INVALID_ARGUMENT",
+      "owner": "common",
+      "description": "The request is invalid.",
+      "data": []
+    },
+    {
+      "code": 10011,
+      "name": "INVALID_MESSAGE",
+      "owner": "common",
+      "description": "A protocol message is malformed.",
+      "data": []
+    },
+    {
+      "code": 10012,
+      "name": "UNSUPPORTED_TYPE",
+      "owner": "common",
+      "description": "The peer does not support the message type.",
+      "data": []
+    },
+    {
+      "code": 10013,
+      "name": "UPGRADE_REQUIRED",
+      "owner": "common",
+      "description": "The peer must upgrade before connecting.",
+      "data": []
+    },
+    {
+      "code": 10014,
+      "name": "REQUEST_EXPIRED",
+      "owner": "common",
+      "description": "The idempotent request is outside its acceptance window.",
+      "data": []
+    },
+    {
+      "code": 10015,
+      "name": "IDEMPOTENCY_CONFLICT",
+      "owner": "common",
+      "description": "The same idempotency key was reused with different content.",
+      "data": []
+    },
+    {
+      "code": 20001,
+      "name": "ACCOUNT_BANNED",
+      "owner": "user",
+      "description": "The account is banned.",
+      "data": []
+    },
+    {
+      "code": 20002,
+      "name": "USER_DEACTIVATED",
+      "owner": "user",
+      "description": "The account is deactivated.",
+      "data": []
+    },
+    {
+      "code": 20003,
+      "name": "EMAIL_ALREADY_REGISTERED",
+      "owner": "user",
+      "description": "The email is already registered.",
+      "data": []
+    },
+    {
+      "code": 20004,
+      "name": "REGISTRATION_CLOSED",
+      "owner": "user",
+      "description": "Registration is closed.",
+      "data": []
+    },
+    {
+      "code": 20005,
+      "name": "EMAIL_CODE_INCORRECT",
+      "owner": "user",
+      "description": "The email verification code is incorrect.",
+      "data": []
+    },
+    {
+      "code": 20006,
+      "name": "INVITE_CODE_INVALID",
+      "owner": "user",
+      "description": "The invite code is invalid.",
+      "data": []
+    },
+    {
+      "code": 20007,
+      "name": "INVITE_CODE_ALREADY_USED",
+      "owner": "user",
+      "description": "The invite code was already used.",
+      "data": []
+    },
+    {
+      "code": 20008,
+      "name": "ONBOARDING_CODE_USED",
+      "owner": "user",
+      "description": "The onboarding code was already used.",
+      "data": []
+    },
+    {
+      "code": 20009,
+      "name": "ONBOARDING_CODE_EXPIRED",
+      "owner": "user",
+      "description": "The onboarding code expired.",
+      "data": []
+    },
+    {
+      "code": 20010,
+      "name": "FRIEND_LIMIT_REACHED",
+      "owner": "user",
+      "description": "The friend limit was reached.",
+      "data": []
+    },
+    {
+      "code": 20011,
+      "name": "FRIEND_REQUEST_PENDING",
+      "owner": "user",
+      "description": "A friend request is already pending.",
+      "data": []
+    },
+    {
+      "code": 20012,
+      "name": "ALREADY_FRIENDS",
+      "owner": "user",
+      "description": "The users are already friends.",
+      "data": []
+    },
+    {
+      "code": 20013,
+      "name": "NOT_FRIENDS",
+      "owner": "user",
+      "description": "The users are not friends.",
+      "data": []
+    },
+    {
+      "code": 20014,
+      "name": "CANNOT_REMOVE_OWNER",
+      "owner": "user",
+      "description": "The group owner cannot be removed this way.",
+      "data": []
+    },
+    {
+      "code": 20015,
+      "name": "NOT_AGENT_OWNER",
+      "owner": "user",
+      "description": "The caller does not own the Agent.",
+      "data": []
+    },
+    {
+      "code": 20016,
+      "name": "UNSUPPORTED_RUNTIME",
+      "owner": "user",
+      "description": "The runtime kind is unsupported.",
+      "data": []
+    },
+    {
+      "code": 20017,
+      "name": "FRIEND_REQUEST_COOLDOWN",
+      "owner": "user",
+      "description": "A new request is temporarily disallowed.",
+      "data": []
+    },
+    {
+      "code": 30001,
+      "name": "NOT_MEMBER",
+      "owner": "chat",
+      "description": "The caller is not a conversation member.",
+      "data": []
+    },
+    {
+      "code": 30002,
+      "name": "MESSAGE_TOO_LONG",
+      "owner": "chat",
+      "description": "The message exceeds the effective text limit.",
+      "data": []
+    },
+    {
+      "code": 30003,
+      "name": "TOO_MANY_ATTACHMENTS",
+      "owner": "chat",
+      "description": "Too many attachments were supplied.",
+      "data": []
+    },
+    {
+      "code": 30004,
+      "name": "MENTION_ALL_NOT_ALLOWED",
+      "owner": "chat",
+      "description": "This sender cannot mention all members.",
+      "data": []
+    },
+    {
+      "code": 30005,
+      "name": "GROUP_FULL",
+      "owner": "chat",
+      "description": "The group is full.",
+      "data": []
+    },
+    {
+      "code": 30007,
+      "name": "RECALL_EXPIRED",
+      "owner": "chat",
+      "description": "The recall window expired.",
+      "data": []
+    },
+    {
+      "code": 30008,
+      "name": "NOT_TURN_SENDER",
+      "owner": "chat",
+      "description": "Only the human trigger sender may stop this turn.",
+      "data": []
+    },
+    {
+      "code": 30009,
+      "name": "AGENT_CLEANUP_PENDING",
+      "owner": "chat",
+      "description": "Agent cleanup is still in progress.",
+      "data": []
+    },
+    {
+      "code": 30101,
+      "name": "ATTACHMENT_TOO_LARGE",
+      "owner": "chat",
+      "description": "The attachment exceeds the configured limit.",
+      "data": []
+    },
+    {
+      "code": 30102,
+      "name": "ATTACHMENT_EXPIRED",
+      "owner": "chat",
+      "description": "The attachment reference expired.",
+      "data": []
+    },
+    {
+      "code": 30103,
+      "name": "ATTACHMENT_UNAVAILABLE",
+      "owner": "chat",
+      "description": "The attachment object is unavailable.",
+      "data": []
+    },
+    {
+      "code": 50001,
+      "name": "CONNECTOR_RESTARTED",
+      "owner": "connector",
+      "description": "The connector restarted before a result was accepted.",
+      "data": []
+    },
+    {
+      "code": 50002,
+      "name": "RUNTIME_NOT_FOUND",
+      "owner": "connector",
+      "description": "The local runtime is not installed.",
+      "data": []
+    },
+    {
+      "code": 50003,
+      "name": "RUNTIME_NOT_LOGGED_IN",
+      "owner": "connector",
+      "description": "The local runtime is not logged in.",
+      "data": []
+    },
+    {
+      "code": 50004,
+      "name": "RUNTIME_CRASHED",
+      "owner": "connector",
+      "description": "The local runtime exited or reported an error.",
+      "data": []
+    },
+    {
+      "code": 50005,
+      "name": "IDLE_TIMEOUT",
+      "owner": "connector",
+      "description": "The turn had no valid activity within the idle limit.",
+      "data": []
+    },
+    {
+      "code": 50006,
+      "name": "MAX_DURATION_EXCEEDED",
+      "owner": "connector",
+      "description": "The turn exceeded the maximum duration.",
+      "data": []
+    },
+    {
+      "code": 50007,
+      "name": "PERMISSION_DENIED",
+      "owner": "connector",
+      "description": "The runtime could not complete a required restricted operation.",
+      "data": []
+    },
+    {
+      "code": 50008,
+      "name": "NO_REPLY",
+      "owner": "connector",
+      "description": "The Agent deliberately produced no reply.",
+      "data": []
+    },
+    {
+      "code": 50009,
+      "name": "QUEUE_FULL",
+      "owner": "connector",
+      "description": "The connector queue is full.",
+      "data": []
+    },
+    {
+      "code": 50010,
+      "name": "QUEUE_TIMEOUT",
+      "owner": "connector",
+      "description": "The connector queue wait expired.",
+      "data": []
+    },
+    {
+      "code": 50011,
+      "name": "DELIVERY_EXPIRED",
+      "owner": "connector",
+      "description": "The delivery acceptance window expired.",
+      "data": []
+    },
+    {
+      "code": 40001,
+      "name": "ADMIN_LOGIN_FAILED",
+      "owner": "admin",
+      "description": "Admin credentials are invalid or disabled.",
+      "data": []
+    },
+    {
+      "code": 40002,
+      "name": "PASSWORD_CHANGE_REQUIRED",
+      "owner": "admin",
+      "description": "The initial or reset password must be changed.",
+      "data": []
+    },
+    {
+      "code": 40003,
+      "name": "LAST_SUPER_ADMIN",
+      "owner": "admin",
+      "description": "The last super administrator cannot be disabled or demoted.",
+      "data": []
+    },
+    {
+      "code": 40004,
+      "name": "ADMIN_ROLE_REQUIRED",
+      "owner": "admin",
+      "description": "A super administrator role is required.",
+      "data": []
+    },
+    {
+      "code": 40005,
+      "name": "SUPER_ADMIN_PASSWORD_SELF_ONLY",
+      "owner": "admin",
+      "description": "Only the super administrator may change this password.",
+      "data": []
+    },
+    {
+      "code": 50012,
+      "name": "NETWORK",
+      "owner": "connector",
+      "description": "The connector command could not reach the platform.",
+      "data": []
+    },
+    {
+      "code": 50013,
+      "name": "NOT_ONLINE",
+      "owner": "connector",
+      "description": "The connector is not connected.",
+      "data": []
+    },
+    {
+      "code": 50014,
+      "name": "RESTORE_INTERRUPTED",
+      "owner": "connector",
+      "description": "Restoring the native session was interrupted.",
+      "data": []
+    },
+    {
+      "code": 20018,
+      "name": "AGENT_LIMIT_REACHED",
+      "owner": "user",
+      "description": "The owner has reached the configured Agent limit.",
+      "data": []
+    },
+    {
+      "code": 20019,
+      "name": "HUMAN_VERIFICATION_FAILED",
+      "owner": "user",
+      "description": "Human verification is missing, expired, already used, or incorrect.",
+      "data": []
+    },
+    {
+      "code": 20020,
+      "name": "EMAIL_NOT_REGISTERED",
+      "owner": "user",
+      "description": "No account is registered with the email address.",
+      "data": []
+    }
+  ]
+}

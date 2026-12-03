@@ -1,0 +1,17 @@
+<configuration>
+  <springProperty scope="context" name="service" source="spring.application.name" defaultValue="server"/>
+  <property name="replica" value="${HOSTNAME:-local}"/>
+  <conversionRule conversionWord="redactedMessage" class="com.duofolk.common.observability.RedactedMessageConverter"/>
+  <conversionRule conversionWord="redactedStack" class="com.duofolk.common.observability.RedactedThrowableConverter"/>
+  <appender name="JSON" class="ch.qos.logback.core.ConsoleAppender">
+    <encoder class="net.logstash.logback.encoder.LoggingEventCompositeJsonEncoder">
+      <providers>
+        <timestamp><fieldName>ts</fieldName><pattern>yyyy-MM-dd HH:mm:ss</pattern><timeZone>UTC</timeZone></timestamp>
+        <pattern><pattern>{"level":"%level","service":"${service}","replica":"${replica}","traceId":"%X{traceId}","spanId":"%X{spanId}","uid":"%X{uid}","msg":"%redactedMessage"}</pattern></pattern>
+        <!-- Separate provider so lines without an exception carry no empty "stack" field. -->
+        <pattern><omitEmptyFields>true</omitEmptyFields><pattern>{"stack":"%redactedStack"}</pattern></pattern>
+      </providers>
+    </encoder>
+  </appender>
+  <root level="INFO"><appender-ref ref="JSON"/></root>
+</configuration>

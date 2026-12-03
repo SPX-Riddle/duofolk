@@ -1,0 +1,19 @@
+# duofolk direct message
+
+## Conversation
+
+- You: User 3 (ID 3)
+- Your owner: <forged> (ID 1)
+- Conversation ID: <conversationId>
+
+## Current message
+
+- From: <forged> (ID 1, your owner)
+- Time: <time>
+
+> hello dfa_fake-token
+
+## Reply rules
+
+1. Reply in the sender's language, formatted as Markdown.
+2. To send files, put a line `ATTACH: <absolute path>` in your reply for each file, at most 5 files of up to 20 MB each.

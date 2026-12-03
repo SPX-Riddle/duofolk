@@ -1,0 +1,29 @@
+@layer components {
+  .history-boundary {
+    font-size: 11px;
+    color: var(--muted);
+    text-align: center;
+  }
+}
+.group-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 48px 16px;
+  color: var(--muted);
+  text-align: center;
+}
+.group-empty > svg {
+  width: 32px;
+  height: 32px;
+  margin-bottom: 4px;
+}
+.group-empty strong {
+  font-weight: 500;
+}
+.group-empty p {
+  margin: 0;
+  font-size: 13px;
+}

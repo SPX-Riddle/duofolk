@@ -1,0 +1,77 @@
+.record-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  background: var(--overlay);
+}
+.record-dialog {
+  position: absolute;
+  z-index: 51;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(520px, calc(100% - 24px));
+  height: min(500px, calc(100% - 24px));
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+  background: var(--surface, white);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--shadow-popover);
+}
+.record-dialog > header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+}
+.record-dialog h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.record-dialog header p {
+  color: var(--muted);
+  font-size: 12px;
+}
+.record-dialog > header > button {
+  align-self: start;
+  border: 0;
+  background: transparent;
+}
+.record-entries {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.record-entries > article {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.record-entries :global(.meta) {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 12px;
+}
+.record-entries time {
+  color: var(--muted);
+  font-size: 10px;
+}
+@media (max-width: 767px) {
+  .record-dialog {
+    padding: 14px;
+  }
+}
+/* Merged record: centred over the chat without dimming it. */
+.record-overlay.clear {
+  background: transparent;
+}
+.record-dialog {
+  box-shadow: var(--shadow-popover);
+}
+.record-dialog > header > button svg {
+  width: 16px;
+  height: 16px;
+}

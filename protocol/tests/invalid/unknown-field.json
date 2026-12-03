@@ -1,0 +1,18 @@
+{
+  "type": "hello",
+  "data": {
+    "protocol": "0.1",
+    "client": {
+      "name": "x",
+      "version": "1",
+      "os": "x",
+      "arch": "x",
+      "unexpected": true
+    },
+    "runtime": {
+      "kind": "x",
+      "version": "1"
+    },
+    "instanceId": "x"
+  }
+}

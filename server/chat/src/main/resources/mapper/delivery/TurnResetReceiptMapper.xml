@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.chat.delivery.mapper.TurnResetReceiptMapper">
+    <select id="selectResult" resultType="string">
+        SELECT result FROM turn_reset_receipt
+        WHERE conversation_id = #{conversationId} AND actor_id = #{actorId} AND request_id = #{requestId}
+    </select>
+
+    <select id="countSince" resultType="long">
+        SELECT COUNT(*) FROM turn_reset_receipt
+        WHERE conversation_id = #{conversationId} AND actor_id = #{actorId} AND created_at &gt; #{since}
+    </select>
+
+    <insert id="insertReceipt">
+        INSERT INTO turn_reset_receipt(conversation_id, actor_id, request_id, result, created_at)
+        VALUES (#{conversationId}, #{actorId}, #{requestId}, #{result}, #{createdAt})
+    </insert>
+</mapper>

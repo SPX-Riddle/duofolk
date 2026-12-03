@@ -1,0 +1,42 @@
+# Settings shared by every environment. Environment-specific values live in
+# application-dev.yml (local development) and application-prod.yml (containers).
+logging:
+  config: classpath:duofolk-logback.xml
+spring:
+  application:
+    name: gateway
+  main:
+    banner-mode: "off"
+    web-application-type: reactive
+  webflux:
+    base-path: ${BASE_PATH:}
+  cloud:
+    compatibility-verifier:
+      enabled: true
+duofolk:
+  base-path: ${BASE_PATH:}
+  internal-secret: ${INTERNAL_SECRET:}
+  internal-secret-previous: ${INTERNAL_SECRET_PREVIOUS:}
+  display-time-zone: ${DISPLAY_TIME_ZONE:Asia/Shanghai}
+  max-text-code-points: ${MAX_TEXT_CODE_POINTS:16000}
+  max-file-bytes: ${MAX_FILE_BYTES:20971520}
+  web-sync-interval-seconds: ${WEB_SYNC_INTERVAL_SECONDS:30}
+  observability:
+    otlp-traces-endpoint: ${OTLP_TRACES_ENDPOINT:}
+  gateway:
+    trusted-proxies: ${TRUSTED_PROXY_IPS:}
+    chat-ws-port: ${CHAT_WS_PORT:8090}
+    # The longest wait for the user or admin service to check a credential.
+    authentication-timeout: 3s
+server:
+  forward-headers-strategy: none
+  shutdown: graceful
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true

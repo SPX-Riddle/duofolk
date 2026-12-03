@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.common.mq.mapper.ConsumedEventMapper">
+    <!-- A duplicate key means the event was already consumed for this target. -->
+    <insert id="insertConsumed">
+        INSERT INTO consumed_event(consumer, event_id, target_key, completed_at)
+        VALUES (#{consumer}, #{eventId}, #{targetKey}, UTC_TIMESTAMP(3))
+    </insert>
+</mapper>

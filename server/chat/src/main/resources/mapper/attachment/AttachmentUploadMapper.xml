@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.chat.attachment.mapper.AttachmentUploadMapper">
+    <sql id="columns">
+        conversation_id, id, uploader_id, client_request_id, object_key, declared_bytes, declared_sha256, name,
+        mime_type, purpose, turn_id, state, verified_object_id, bound_message_id, expires_at, capability_hash,
+        upload_started_at, created_at
+    </sql>
+
+    <select id="find" resultType="com.duofolk.chat.attachment.entity.AttachmentUploadDO">
+        SELECT <include refid="columns"/> FROM attachment_upload WHERE conversation_id = #{conversationId} AND id = #{id}
+    </select>
+
+    <select id="findByRequest" resultType="com.duofolk.chat.attachment.entity.AttachmentUploadDO">
+        SELECT <include refid="columns"/> FROM attachment_upload
+        WHERE conversation_id = #{conversationId} AND uploader_id = #{uploaderId} AND client_request_id = #{requestId}
+    </select>
+
+    <update id="renewCapability">
+        UPDATE attachment_upload SET capability_hash = #{capabilityHash}, state = 'pending'
+        WHERE conversation_id = #{conversationId} AND id = #{id}
+    </update>
+
+    <select id="countFullText" resultType="long">
+        SELECT COUNT(*) FROM attachment_upload
+        WHERE conversation_id = #{conversationId} AND uploader_id = #{uploaderId} AND turn_id = #{turnId}
+          AND purpose = 'replyFullText'
+    </select>
+
+    <insert id="insertUpload">
+        INSERT INTO attachment_upload(conversation_id, id, uploader_id, client_request_id, object_key, declared_bytes,
+            declared_sha256, name, mime_type, purpose, turn_id, state, capability_hash, created_at, expires_at)
+        VALUES (#{upload.conversationId}, #{upload.id}, #{upload.uploaderId}, #{upload.clientRequestId},
+            #{upload.objectKey}, #{upload.declaredBytes}, #{upload.declaredSha256}, #{upload.name}, #{upload.mimeType},
+            #{upload.purpose}, #{upload.turnId}, 'pending', #{upload.capabilityHash}, UTC_TIMESTAMP(3),
+            TIMESTAMPADD(HOUR, #{intentHours}, UTC_TIMESTAMP(3)))
+    </insert>
+
+    <update id="startUpload">
+        UPDATE attachment_upload SET state = 'uploading', object_key = #{objectKey}, upload_started_at = UTC_TIMESTAMP(3)
+        WHERE conversation_id = #{conversationId} AND id = #{id}
+    </update>
+
+    <update id="verify">
+        UPDATE attachment_upload SET state = 'verified', verified_object_id = #{objectId}
+        WHERE conversation_id = #{conversationId} AND id = #{id}
+    </update>
+
+    <!-- Conditional: a later upload that replaced the key is not failed by this one. -->
+    <update id="failUploading">
+        UPDATE attachment_upload SET state = 'failed'
+        WHERE conversation_id = #{conversationId} AND id = #{id} AND object_key = #{objectKey} AND state = 'uploading'
+    </update>
+
+    <update id="bind">
+        UPDATE attachment_upload SET bound_message_id = #{messageId} WHERE conversation_id = #{conversationId} AND id = #{id}
+    </update>
+
+    <select id="listByIds" resultType="com.duofolk.chat.attachment.entity.AttachmentUploadDO">
+        SELECT <include refid="columns"/> FROM attachment_upload WHERE conversation_id = #{conversationId} AND id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <update id="bindAll">
+        UPDATE attachment_upload SET bound_message_id = #{messageId} WHERE conversation_id = #{conversationId} AND id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </update>
+
+    <update id="failStale">
+        UPDATE attachment_upload SET state = 'failed'
+        WHERE state = 'uploading' AND upload_started_at &lt; UTC_TIMESTAMP(3) - INTERVAL 5 MINUTE LIMIT 1000
+    </update>
+
+    <!-- A verified but unbound upload still needs its object. -->
+    <select id="countPendingForObject" resultType="long">
+        SELECT COUNT(*) FROM attachment_upload
+        WHERE conversation_id = #{conversationId} AND verified_object_id = #{objectId} AND bound_message_id IS NULL
+          AND expires_at &gt; UTC_TIMESTAMP(3)
+    </select>
+
+    <select id="listExpired" resultType="com.duofolk.chat.attachment.entity.AttachmentUploadDO">
+        SELECT <include refid="columns"/> FROM attachment_upload
+        WHERE expires_at &lt;= UTC_TIMESTAMP(3) ORDER BY expires_at LIMIT 1000
+    </select>
+
+    <delete id="deleteExpired">
+        DELETE FROM attachment_upload
+        WHERE conversation_id = #{conversationId} AND id = #{id} AND expires_at &lt;= UTC_TIMESTAMP(3)
+    </delete>
+</mapper>

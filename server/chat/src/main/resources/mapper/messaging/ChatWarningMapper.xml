@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.chat.messaging.mapper.ChatWarningMapper">
+    <select id="selectDigest" resultType="string">
+        SELECT digest FROM chat_warning WHERE operation_id = #{operationId}
+    </select>
+
+    <!-- The notices commit in the same transaction, so a recorded warning is complete. -->
+    <insert id="insertIgnore">
+        INSERT IGNORE INTO chat_warning(operation_id, user_id, owner_id, digest, text, state)
+        VALUES (#{operationId}, #{userId}, #{ownerId}, #{digest}, #{text}, 'completed')
+    </insert>
+
+    <select id="lockDigest" resultType="string">
+        SELECT digest FROM chat_warning WHERE operation_id = #{operationId} FOR UPDATE
+    </select>
+
+    <select id="selectState" resultType="string">
+        SELECT state FROM chat_warning WHERE operation_id = #{operationId}
+    </select>
+
+</mapper>

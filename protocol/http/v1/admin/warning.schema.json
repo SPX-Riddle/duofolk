@@ -1,0 +1,262 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "http/v1/admin/warning.schema.json",
+  "type": "object",
+  "required": [
+    "request",
+    "responses"
+  ],
+  "properties": {
+    "request": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        },
+        "warningId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,100}$"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      },
+      "required": [
+        "id",
+        "warningId",
+        "text"
+      ]
+    },
+    "responses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "status",
+          "body"
+        ],
+        "properties": {
+          "status": {
+            "enum": [
+              200,
+              401,
+              503
+            ]
+          },
+          "body": {
+            "$ref": "../../../common/response.schema.json",
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "code": {
+                      "const": 200
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "operationId": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_-]{1,100}$"
+                        },
+                        "status": {
+                          "enum": [
+                            "pending",
+                            "completed",
+                            "failed"
+                          ]
+                        },
+                        "errorCode": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "result": {
+                          "type": [
+                            "object",
+                            "array",
+                            "null"
+                          ],
+                          "properties": {
+                            "userId": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "type": "string"
+                            },
+                            "limit": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
+                            },
+                            "batchId": {
+                              "type": "string"
+                            },
+                            "codes": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "voided": {
+                              "type": "integer"
+                            },
+                            "operationId": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryRequired": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "operationId",
+                        "status",
+                        "errorCode",
+                        "result",
+                        "retryRequired"
+                      ]
+                    }
+                  }
+                },
+                "else": {
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "object",
+                          "required": [],
+                          "properties": {
+                            "retryAfterSeconds": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "reason": {
+                              "type": "string"
+                            },
+                            "bannedAt": {
+                              "$ref": "../../../common/timestamp.schema.json"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": 401
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "properties": {
+                "body": {
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        10001,
+                        10003
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": 503
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "properties": {
+                "body": {
+                  "properties": {
+                    "code": {
+                      "const": 10002
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": 200
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "properties": {
+                "body": {
+                  "properties": {
+                    "code": {
+                      "not": {
+                        "enum": [
+                          10001,
+                          10002,
+                          10003
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "minItems": 2
+    }
+  },
+  "xErrors": [
+    200,
+    401,
+    503
+  ],
+  "x-credentials": [
+    "adminSession"
+  ],
+  "x-http": {
+    "method": "POST",
+    "path": "/api/admin/v1/users/{id}/warnings"
+  }
+}

@@ -1,0 +1,165 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "agent/v1/turn.schema.json",
+  "type": "object",
+  "required": [
+    "type",
+    "data"
+  ],
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "turn"
+    },
+    "id": {
+      "type": "string"
+    },
+    "replyTo": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "turnId",
+        "contextKey",
+        "conversation",
+        "trigger",
+        "prompt"
+      ],
+      "properties": {
+        "turnId": {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        },
+        "contextKey": {
+          "type": "string"
+        },
+        "ownerLanguage": {
+          "enum": [
+            "zh-CN",
+            "en"
+          ]
+        },
+        "conversation": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "required": [
+            "id",
+            "kind"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "kind": {
+              "enum": [
+                "direct",
+                "group",
+                "system"
+              ]
+            }
+          }
+        },
+        "trigger": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "required": [
+            "messageId",
+            "conversationSeq",
+            "senderId",
+            "sentAt"
+          ],
+          "properties": {
+            "messageId": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "conversationSeq": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "senderId": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "sentAt": {
+              "$ref": "../../common/timestamp.schema.json"
+            }
+          }
+        },
+        "prompt": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "required": [
+            "version",
+            "message"
+          ],
+          "properties": {
+            "version": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            },
+            "messageWithHistory": {
+              "type": "string"
+            }
+          }
+        },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "mimeType",
+              "size",
+              "url",
+              "expiresAt",
+              "sha256"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              },
+              "name": {
+                "type": "string"
+              },
+              "mimeType": {
+                "type": "string"
+              },
+              "size": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "url": {
+                "type": "string"
+              },
+              "expiresAt": {
+                "$ref": "../../common/timestamp.schema.json"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-fA-F]{64}$"
+              },
+              "purpose": {
+                "enum": [
+                  "normal",
+                  "replyFullText"
+                ]
+              }
+            }
+          },
+          "maxItems": 6
+        }
+      }
+    }
+  }
+}

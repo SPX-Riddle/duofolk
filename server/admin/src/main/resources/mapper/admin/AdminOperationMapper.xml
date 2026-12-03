@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.admin.mapper.AdminOperationMapper">
+    <sql id="columns">
+        operation_id, operator_id, action, target_type, target_id, state, error_code, request_digest,
+        target_service, created_at, updated_at
+    </sql>
+    <!-- A retry with the same operation id keeps the first record and its digest. -->
+    <insert id="insertPendingOnDuplicate">
+        INSERT INTO admin_operation(operation_id, operator_id, action, target_type, target_id, state, request_digest,
+            target_service, created_at, updated_at)
+        VALUES (#{operationId}, #{operatorId}, #{action}, #{targetType}, #{targetId}, 'pending', #{requestDigest},
+            #{targetService}, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))
+        ON DUPLICATE KEY UPDATE operation_id = operation_id
+    </insert>
+
+    <!-- Account mutations are audited in the same transaction as the account change. -->
+    <insert id="insertAudit">
+        INSERT INTO admin_operation(operation_id, operator_id, action, target_type, target_id, state, created_at,
+            updated_at)
+        VALUES (#{operationId}, #{operatorId}, #{action}, 'admin', #{targetId}, 'completed', UTC_TIMESTAMP(3),
+            UTC_TIMESTAMP(3))
+    </insert>
+
+    <select id="findWithTargetService" resultType="com.duofolk.admin.entity.AdminOperationDO">
+        SELECT <include refid="columns"/> FROM admin_operation
+        WHERE operation_id = #{id} AND target_service IS NOT NULL
+    </select>
+
+    <select id="findPendingWithTargetService" resultType="com.duofolk.admin.entity.AdminOperationDO">
+        SELECT <include refid="columns"/> FROM admin_operation
+        WHERE state = 'pending' AND target_service IS NOT NULL
+        ORDER BY updated_at LIMIT 100
+    </select>
+
+    <!-- Conditional transitions: only a pending operation may be updated by a late receipt. -->
+    <update id="markFailedIfPending">
+        UPDATE admin_operation SET state = 'failed', error_code = #{errorCode}, updated_at = UTC_TIMESTAMP(3)
+        WHERE operation_id = #{id} AND state = 'pending'
+    </update>
+
+    <update id="touchIfPending">
+        UPDATE admin_operation SET updated_at = UTC_TIMESTAMP(3) WHERE operation_id = #{id} AND state = 'pending'
+    </update>
+
+    <update id="completeIfPending">
+        UPDATE admin_operation SET state = #{state}, error_code = #{errorCode}, updated_at = UTC_TIMESTAMP(3)
+        WHERE operation_id = #{id} AND state = 'pending'
+    </update>
+
+    <update id="markPending">
+        UPDATE admin_operation SET state = 'pending' WHERE operation_id = #{id}
+    </update>
+
+    <update id="markCompleted">
+        UPDATE admin_operation SET state = 'completed', updated_at = UTC_TIMESTAMP(3) WHERE operation_id = #{id}
+    </update>
+
+    <!-- Pending work is never removed by retention, even after a long outage. -->
+    <delete id="deleteTerminalBefore">
+        DELETE FROM admin_operation WHERE state IN ('completed', 'failed') AND updated_at &lt; #{cutoff}
+        ORDER BY updated_at LIMIT 1000
+    </delete>
+</mapper>

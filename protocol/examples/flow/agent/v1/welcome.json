@@ -1,0 +1,32 @@
+{
+  "type": "welcome",
+  "data": {
+    "protocol": "0.0.4",
+    "connectionId": "conn-1",
+    "features": [
+      "turn.events",
+      "turn.cancel"
+    ],
+    "limits": {
+      "maxFrameBytes": 1048576,
+      "pingIntervalSeconds": 30,
+      "idleTimeoutSeconds": 75,
+      "maxTextCodePoints": 16000,
+      "maxAttachments": 5,
+      "maxFullTextAttachments": 1,
+      "maxFileBytes": 20971520,
+      "webSyncIntervalSeconds": 30,
+      "turnIdleTimeoutSeconds": 600
+    },
+    "connector": {
+      "minVersion": "0.0.0",
+      "latestVersion": "0.0.1"
+    },
+    "runModeCeiling": "full",
+    "time": {
+      "wireTimeZone": "UTC",
+      "displayTimeZone": "Asia/Shanghai",
+      "serverTime": "2026-10-30 08:00:00"
+    }
+  }
+}

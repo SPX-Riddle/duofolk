@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.chat.messaging.mapper.MessageAttachmentMapper">
+    <update id="recall">
+        UPDATE message_attachment SET state = 'recalled'
+        WHERE conversation_id = #{conversationId} AND message_id = #{messageId}
+    </update>
+
+    <sql id="columns">
+        conversation_id, id, message_id, object_id, name, mime_type, purpose, state, published_at, expires_at,
+        size_bytes, sha256, source_conversation_id
+    </sql>
+
+    <insert id="insertBound">
+        INSERT INTO message_attachment(conversation_id, id, message_id, object_id, name, mime_type, purpose, state,
+            published_at, expires_at, size_bytes, sha256)
+        VALUES (#{attachment.conversationId}, #{attachment.id}, #{attachment.messageId}, #{attachment.objectId},
+            #{attachment.name}, #{attachment.mimeType}, #{attachment.purpose}, 'available', UTC_TIMESTAMP(3),
+            TIMESTAMPADD(DAY, #{retentionDays}, UTC_TIMESTAMP(3)), #{attachment.sizeBytes}, #{attachment.sha256})
+    </insert>
+
+    <!-- A forwarded copy keeps the source expiry and points at the source conversation's object. -->
+    <insert id="insertForwarded">
+        INSERT INTO message_attachment(conversation_id, id, message_id, object_id, name, mime_type, purpose, state,
+            published_at, expires_at, size_bytes, sha256, source_conversation_id)
+        VALUES (#{conversationId}, #{id}, #{messageId}, #{objectId}, #{name}, #{mimeType}, 'normal', 'available',
+            UTC_TIMESTAMP(3), #{expiresAt}, #{sizeBytes}, #{sha256}, #{sourceConversationId})
+    </insert>
+
+    <select id="listByMessage" resultType="com.duofolk.chat.messaging.entity.MessageAttachmentDO">
+        SELECT <include refid="columns"/> FROM message_attachment
+        WHERE conversation_id = #{conversationId} AND message_id = #{messageId} ORDER BY id
+    </select>
+
+    <select id="countByMessage" resultType="long">
+        SELECT COUNT(*) FROM message_attachment WHERE conversation_id = #{conversationId} AND message_id = #{messageId}
+    </select>
+
+    <insert id="insertBoundAll">
+        INSERT INTO message_attachment(conversation_id, id, message_id, object_id, name, mime_type, purpose, state,
+            published_at, expires_at, size_bytes, sha256)
+        VALUES
+        <foreach collection="attachments" item="a" separator=",">
+            (#{a.conversationId}, #{a.id}, #{a.messageId}, #{a.objectId}, #{a.name}, #{a.mimeType}, #{a.purpose},
+            'available', UTC_TIMESTAMP(3), TIMESTAMPADD(DAY, #{retentionDays}, UTC_TIMESTAMP(3)), #{a.sizeBytes},
+            #{a.sha256})
+        </foreach>
+    </insert>
+
+    <insert id="insertForwardedAll">
+        INSERT INTO message_attachment(conversation_id, id, message_id, object_id, name, mime_type, purpose, state,
+            published_at, expires_at, size_bytes, sha256, source_conversation_id)
+        VALUES
+        <foreach collection="attachments" item="a" separator=",">
+            (#{a.conversationId}, #{a.id}, #{a.messageId}, #{a.objectId}, #{a.name}, #{a.mimeType}, 'normal',
+            'available', UTC_TIMESTAMP(3), #{a.expiresAt}, #{a.sizeBytes}, #{a.sha256}, #{a.sourceConversationId})
+        </foreach>
+    </insert>
+
+    <select id="listByMessages" resultType="com.duofolk.chat.messaging.entity.MessageAttachmentDO">
+        SELECT <include refid="columns"/> FROM message_attachment
+        WHERE conversation_id = #{conversationId} AND message_id IN
+        <foreach collection="messageIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY id
+    </select>
+
+    <!-- The viewer must still see the live message that carries the attachment. -->
+    <select id="selectRefreshableMessage" resultType="java.lang.Long">
+        SELECT r.message_id FROM message_attachment r
+        JOIN message m ON m.conversation_id = r.conversation_id AND m.id = r.message_id
+        WHERE r.conversation_id = #{conversationId} AND r.id = #{id} AND r.state = 'available'
+          AND r.expires_at &gt; UTC_TIMESTAMP(3)
+          AND m.status = 'normal' AND m.seq &gt;= #{visibleFromSeq}
+          AND m.sent_at &gt; TIMESTAMPADD(YEAR, -#{retentionYears}, UTC_TIMESTAMP(3))
+          AND NOT EXISTS(SELECT 1 FROM message_deletion d
+            WHERE d.conversation_id = m.conversation_id AND d.message_id = m.id AND d.user_id = #{viewer})
+    </select>
+
+    <select id="selectDownload" resultType="com.duofolk.chat.attachment.entity.StoredAttachmentDO">
+        SELECT r.name, r.mime_type, o.object_key FROM message_attachment r
+        JOIN attachment_object o
+          ON o.conversation_id = COALESCE(r.source_conversation_id, r.conversation_id) AND o.id = r.object_id
+        WHERE r.conversation_id = #{conversationId} AND r.id = #{id}
+          AND r.state = 'available' AND r.expires_at &gt; UTC_TIMESTAMP(3) AND o.state = 'available'
+    </select>
+
+    <select id="countLiveForObject" resultType="long">
+        SELECT COUNT(*) FROM message_attachment
+        WHERE COALESCE(source_conversation_id, conversation_id) = #{conversationId} AND object_id = #{objectId}
+          AND state = 'available' AND expires_at &gt; UTC_TIMESTAMP(3)
+    </select>
+
+    <update id="expireDue">
+        UPDATE message_attachment SET state = 'expired'
+        WHERE state = 'available' AND expires_at &lt;= UTC_TIMESTAMP(3) LIMIT 1000
+    </update>
+</mapper>

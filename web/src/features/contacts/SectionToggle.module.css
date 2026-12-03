@@ -1,0 +1,38 @@
+.cbook-toggle {
+  width: 100%;
+  min-height: 45px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 12px 7px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+}
+.cbook-toggle svg {
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+.cbook-toggle[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+.cbook-count {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+.cbook-count:global(.alert) {
+  min-width: 19px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--primary);
+  color: var(--primary-contrast);
+  line-height: 19px;
+  text-align: center;
+}

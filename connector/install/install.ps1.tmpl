@@ -1,0 +1,77 @@
+$ErrorActionPreference = 'Stop'
+$BaseUrl = '{{BASE_URL}}'
+if ($env:OS -ne 'Windows_NT') { throw 'This installer requires Windows.' }
+$Architecture = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }
+$Arch = switch ($Architecture.ToLowerInvariant()) { 'amd64' { 'amd64' } 'arm64' { 'arm64' } default { throw 'Supported Windows architectures: amd64 and arm64.' } }
+$Root = if ($env:DUOFOLK_HOME) { [IO.Path]::GetFullPath($env:DUOFOLK_HOME) } else { Join-Path $env:LOCALAPPDATA 'duofolk' }
+$Bin = Join-Path $Root 'bin'
+$Binary = Join-Path $Bin 'duofolk.exe'
+$Config = Join-Path $Root 'config.toml'
+[IO.Directory]::CreateDirectory($Root) | Out-Null
+$LockPath = Join-Path $Root '.installer-lock'
+$Lock = $null
+$Stage = $null
+Add-Type -AssemblyName System.Net.Http
+$Handler = New-Object System.Net.Http.HttpClientHandler
+$Handler.AllowAutoRedirect = $false
+$Client = New-Object System.Net.Http.HttpClient($Handler)
+$Client.Timeout = [TimeSpan]::FromMinutes(2)
+function Get-Artifact([string]$Name, [long]$Limit) {
+    if ($Name -cnotmatch '^[A-Za-z0-9][A-Za-z0-9._-]*$') { throw 'Unsafe artifact filename.' }
+    $Response = $Client.GetAsync("$BaseUrl/connector/$Name", [Net.Http.HttpCompletionOption]::ResponseHeadersRead).GetAwaiter().GetResult()
+    try {
+        if ([int]$Response.StatusCode -ne 200) { throw 'Release download must return HTTP 200 without redirection.' }
+        if ($Response.Content.Headers.ContentLength -gt $Limit) { throw 'Release download exceeds size limit.' }
+        $InputStream = $Response.Content.ReadAsStreamAsync().GetAwaiter().GetResult()
+        $Output = New-Object IO.MemoryStream
+        try {
+            $Buffer = New-Object byte[] 65536
+            while (($Count = $InputStream.Read($Buffer, 0, $Buffer.Length)) -gt 0) {
+                if ($Output.Length + $Count -gt $Limit) { throw 'Release download exceeds size limit.' }
+                $Output.Write($Buffer, 0, $Count)
+            }
+            return ,$Output.ToArray()
+        } finally { $InputStream.Dispose(); $Output.Dispose() }
+    } finally { $Response.Dispose() }
+}
+function Invoke-Connector([string]$Executable, [string]$DataRoot, [string[]]$Arguments) {
+    & $Executable --home $DataRoot @Arguments
+    if ($LASTEXITCODE -ne 0) { throw 'Connector verification failed.' }
+}
+try {
+    $Lock = [IO.File]::Open($LockPath, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+    if (Test-Path -LiteralPath $Binary) {
+        if (!(Test-Path -LiteralPath $Config)) { throw 'Existing binary has no configuration; repair it before retrying.' }
+        Write-Output 'Already installed; checking the configured instance without replacing files.'
+        Invoke-Connector $Binary $Root @('--json', 'update', '--check')
+    } else {
+        if ((Test-Path -LiteralPath $Config) -or (Test-Path -LiteralPath (Join-Path $Root 'agents'))) { throw 'Existing data found without a binary; use manual recovery.' }
+        $Manifest = [Text.Encoding]::UTF8.GetString((Get-Artifact 'manifest.json' 1048576)) | ConvertFrom-Json
+        $Artifact = $Manifest.connector.PSObject.Properties["windows-$Arch"].Value
+        if (!$Artifact -or $Artifact.size -le 0 -or $Artifact.size -gt 268435456 -or $Artifact.sha256 -cnotmatch '^[0-9a-f]{64}$') { throw 'Invalid artifact metadata.' }
+        $Bytes = Get-Artifact $Artifact.file $Artifact.size
+        $Hasher = [Security.Cryptography.SHA256]::Create()
+        try { $Digest = [BitConverter]::ToString($Hasher.ComputeHash($Bytes)).Replace('-', '').ToLowerInvariant() } finally { $Hasher.Dispose() }
+        if ($Bytes.Length -ne $Artifact.size -or $Digest -cne $Artifact.sha256) { throw 'Connector size or SHA-256 mismatch.' }
+        $Stage = Join-Path $Root ('.install-' + [guid]::NewGuid().ToString('N'))
+        [IO.Directory]::CreateDirectory($Stage) | Out-Null
+        $Candidate = Join-Path $Stage 'duofolk.exe'
+        [IO.File]::WriteAllBytes($Candidate, $Bytes)
+        $ConfigText = 'base_url = "' + $BaseUrl + '"' + "`n" + 'install_id = "' + [guid]::NewGuid().ToString('N') + '"' + "`nauto_update = true`n"
+        $StageConfig = Join-Path $Stage 'config.toml'
+        [IO.File]::WriteAllText($StageConfig, $ConfigText, (New-Object Text.UTF8Encoding($false)))
+        Invoke-Connector $Candidate $Stage @('verify-install')
+        [IO.Directory]::CreateDirectory($Bin) | Out-Null
+        [IO.File]::Move($StageConfig, $Config)
+        try { [IO.File]::Move($Candidate, $Binary) } catch { [IO.File]::Delete($Config); throw }
+        Write-Output ('Installed and verified duofolk ' + $Manifest.version + '.')
+    }
+    $UserPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+    if ($env:DUOFOLK_NO_MODIFY_PATH -ne '1' -and $Bin -notin ($UserPath -split ';')) { [Environment]::SetEnvironmentVariable('Path', ($Bin + ';' + $UserPath).TrimEnd(';'), 'User') }
+    if ($Bin -notin ($env:Path -split ';')) { $env:Path = $Bin + ';' + $env:Path }
+    Write-Output ('Executable: ' + $Binary)
+} finally {
+    if ($Stage) { Remove-Item -LiteralPath $Stage -Recurse -Force -ErrorAction SilentlyContinue }
+    if ($Lock) { $Lock.Dispose(); [IO.File]::Delete($LockPath) }
+    $Client.Dispose(); $Handler.Dispose()
+}

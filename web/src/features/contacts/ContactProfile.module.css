@@ -1,0 +1,48 @@
+.cbook-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+}
+.cbook-inline svg {
+  width: 13px;
+  height: 13px;
+  color: var(--muted);
+}
+.cbook-remark-editor {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: -8px 0;
+}
+.cbook-remark-editor input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  font-size: 13px;
+}
+.cbook-remark-editor small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.cbook-remark-editor button {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--primary);
+}
+.cbook-remark-editor button svg {
+  width: 15px;
+  height: 15px;
+}

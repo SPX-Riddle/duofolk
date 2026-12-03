@@ -1,0 +1,118 @@
+# Settings shared by every environment. Environment-specific values live in
+# application-dev.yml (local development) and application-prod.yml (containers).
+logging:
+  config: classpath:duofolk-logback.xml
+spring:
+  elasticsearch:
+    connection-timeout: 2s
+    socket-timeout: 5s
+  data:
+    redis:
+      timeout: 1s
+      connect-timeout: 1s
+  application:
+    name: chat
+  main:
+    banner-mode: "off"
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    hikari:
+      # Sized on the test host (09 section 8.1.3): 20 ran out of connections once the disk slowed the commits,
+      # 40 was no faster. Every instance keeps its pool full, so all pools together stay below MySQL's
+      # max_connections (deploy/selfhost/compose.yaml).
+      maximum-pool-size: 30
+      connection-timeout: 1000
+      validation-timeout: 500
+      connection-init-sql: SET time_zone = '+00:00'
+      data-source-properties:
+        # Answers autocommit, isolation and read-only checks locally instead of querying the server.
+        useLocalSessionState: true
+        # A send's insert and the read of its receivers, and a delivery's writes, each travel as several
+        # statements in one round trip (MessageMapper.xml insertReadingMembers, markDelivered). With this on, a
+        # mapper that pasted request input into its SQL would let that input append statements: mappers bind every
+        # value with #{...}, and ${...} is only allowed for values the code computes, such as a list's size.
+        allowMultiQueries: true
+mybatis-plus:
+  mapper-locations: classpath*:mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+duofolk:
+  base-path: ${BASE_PATH:}
+  worker-segment: CHAT
+  internal-secret: ${INTERNAL_SECRET:}
+  internal-secret-previous: ${INTERNAL_SECRET_PREVIOUS:}
+  display-time-zone: ${DISPLAY_TIME_ZONE:Asia/Shanghai}
+  max-text-code-points: ${MAX_TEXT_CODE_POINTS:16000}
+  max-file-bytes: ${MAX_FILE_BYTES:20971520}
+  web-sync-interval-seconds: ${WEB_SYNC_INTERVAL_SECONDS:30}
+  # Service-to-service HTTP calls.
+  internal-http:
+    connect-timeout: 1s
+    read-timeout: 3s
+  recovery-generation: ${RECOVERY_GENERATION:0}
+  observability:
+    otlp-traces-endpoint: ${OTLP_TRACES_ENDPOINT:}
+  chat:
+    ws-port: ${CHAT_WS_PORT:8090}
+    max-connections: ${CHAT_MAX_CONNECTIONS:30000}
+    # Requests one connection may have waiting for the business workers.
+    max-pending-requests: ${CHAT_MAX_PENDING_REQUESTS:128}
+    ping-interval-seconds: 30
+    idle-timeout-seconds: 75
+    # Protocol bounds: 60..86400 seconds.
+    turn-idle-timeout-seconds: ${TURN_IDLE_TIMEOUT_SECONDS:600}
+    offline-grace-seconds: ${OFFLINE_GRACE_SECONDS:600}
+    # 0.0.0 advertises no connector update requirement.
+    connector-min-version: ${CONNECTOR_MIN_VERSION:0.0.0}
+    connector-latest-version: ${CONNECTOR_LATEST_VERSION:0.0.0}
+    message-index-prefix: ${ES_MESSAGE_INDEX_PREFIX:duofolk-message-v1-}
+    # Messages per sender per minute.
+    recall-seconds: ${RECALL_SECONDS:120}
+    owner-recall-seconds: ${OWNER_RECALL_SECONDS:86400}
+    max-group-members: ${MAX_GROUP_MEMBERS:500}
+    # A conversation's sequence counter in Valkey expires after this long without a message.
+    sequence-expiry: 7d
+    message-retention-years: ${MESSAGE_RETENTION_YEARS:1}
+    thinking-retention-days: ${THINKING_RETENTION_DAYS:30}
+    attachment:
+      upload-rate-limit: ${RATE_LIMIT_ATTACHMENT_UPLOAD:30}
+      retention-days: ${ATTACHMENT_RETENTION_DAYS:7}
+      upload-intent-hours: ${UPLOAD_INTENT_HOURS:24}
+      download-seconds: ${ATTACHMENT_DOWNLOAD_SECONDS:3600}
+  s3:
+    region: ${S3_REGION:us-east-1}
+    connect-timeout: 3s
+    socket-timeout: 30s
+    api-call-timeout: 45s
+    bucket: attachments
+  rocketmq:
+    ssl: ${ROCKETMQ_SSL:false}
+    request-timeout: 3s
+    consumers:
+      # The RocketMQ proxy long-polls for at least 5 seconds (grpcClientConsumerMinLongPollingTimeoutMillis).
+      # If request-timeout + await is shorter, every receive fails with code 40018.
+      account-events:
+        group: chat-account-events
+        topic: user-events
+        request-timeout: 5s
+        await: 2s
+        invisible: 30s
+        batch-size: 20
+server:
+  shutdown: graceful
+  servlet:
+    context-path: ${BASE_PATH:}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db,workerLease,webSocket

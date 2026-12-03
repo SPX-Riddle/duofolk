@@ -1,0 +1,53 @@
+<?xml version="1.0"?>
+<!DOCTYPE module PUBLIC "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN" "https://checkstyle.org/dtds/configuration_1_3.dtd">
+<!--
+  Rules that the formatter (Spotless with palantir-java-format) cannot enforce.
+  Based on the Alibaba Java Coding Guidelines.
+-->
+<module name="Checker">
+  <property name="charset" value="UTF-8"/>
+  <module name="SuppressWarningsFilter"/>
+  <module name="FileTabCharacter"/>
+  <!-- 120 columns, as the formatter wraps code. Only package and import lines may be longer. -->
+  <module name="LineLength">
+    <property name="max" value="120"/>
+    <property name="ignorePattern" value="^(package|import) .*$"/>
+  </module>
+  <module name="TreeWalker">
+    <module name="SuppressWarningsHolder"/>
+    <!-- Imports -->
+    <module name="AvoidStarImport"/>
+    <module name="RedundantImport"/>
+    <module name="UnusedImports"/>
+    <module name="IllegalImport"/>
+    <!-- Naming -->
+    <module name="PackageName"><property name="format" value="^com\.duofolk(\.[a-z][a-z0-9]*)*$"/></module>
+    <module name="TypeName"/>
+    <module name="MethodName"/>
+    <module name="ConstantName"/>
+    <module name="StaticVariableName"/>
+    <module name="MemberName"/>
+    <module name="ParameterName"/>
+    <module name="LocalVariableName"/>
+    <module name="LambdaParameterName"/>
+    <module name="RecordComponentName"/>
+    <!-- Layout and declarations -->
+    <module name="OneTopLevelClass"/>
+    <module name="OuterTypeFilename"/>
+    <module name="OneStatementPerLine"/>
+    <module name="MultipleVariableDeclarations"/>
+    <module name="NeedBraces"/>
+    <module name="ArrayTypeStyle"/>
+    <module name="UpperEll"/>
+    <module name="ModifierOrder"/>
+    <module name="AvoidNestedBlocks"><property name="allowInSwitchCase" value="true"/></module>
+    <!-- Coding -->
+    <module name="EqualsHashCode"/>
+    <module name="StringLiteralEquality"/>
+    <module name="FallThrough"/>
+    <module name="SimplifyBooleanExpression"/>
+    <module name="EmptyStatement"/>
+    <module name="EmptyCatchBlock"><property name="commentFormat" value=".+"/></module>
+    <module name="IllegalCatch"><property name="illegalClassNames" value="java.lang.Throwable, java.lang.Error"/></module>
+  </module>
+</module>

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.chat.messaging.mapper.ChatGroupMapper">
+    <!-- A duplicate of uq_group_request is the same creation request sent again. -->
+    <insert id="insertGroup">
+        INSERT INTO chat_group(conversation_id, name, owner_id, status, creator_id, client_request_id, request_digest)
+        VALUES (#{conversationId}, #{name}, #{ownerId}, #{status}, #{creatorId}, #{clientRequestId}, #{requestDigest})
+    </insert>
+
+    <select id="findByRequest" resultType="com.duofolk.chat.messaging.entity.ChatGroupDO">
+        SELECT conversation_id, name, owner_id, status, creator_id, client_request_id, request_digest
+        FROM chat_group WHERE creator_id = #{creatorId} AND client_request_id = #{clientRequestId}
+    </select>
+
+    <!--
+        The first statement of a membership change: the conversation row locked, its group, and its members read
+        after the lock (the subqueries depend on the locked row), so a change committed while waiting is seen.
+    -->
+    <select id="lockGroup" resultType="com.duofolk.chat.messaging.entity.LockedGroupDO">
+        SELECT c.id AS conversation_id, c.kind, g.status, g.owner_id,
+            (SELECT COUNT(*) FROM conversation_member m WHERE m.conversation_id = c.id) AS member_count,
+            (SELECT GROUP_CONCAT(m.user_id) FROM conversation_member m
+                WHERE m.conversation_id = c.id AND m.user_id IN
+                <foreach collection="userIds" item="id" open="(" separator="," close=")">#{id}</foreach>) AS present
+        FROM conversation c LEFT JOIN chat_group g ON g.conversation_id = c.id
+        WHERE c.id = #{conversationId}
+        FOR UPDATE OF c
+    </select>
+
+    <select id="selectStatus" resultType="com.duofolk.chat.messaging.model.GroupStatus">
+        SELECT status FROM chat_group WHERE conversation_id = #{conversationId}
+    </select>
+
+    <update id="updateStatus">
+        UPDATE chat_group SET status = #{status} WHERE conversation_id = #{conversationId}
+    </update>
+
+    <update id="updateName">
+        UPDATE chat_group SET name = #{name} WHERE conversation_id = #{conversationId}
+    </update>
+
+    <update id="updateOwner">
+        UPDATE chat_group SET owner_id = #{ownerId} WHERE conversation_id = #{conversationId}
+    </update>
+
+    <select id="selectName" resultType="string">
+        SELECT name FROM chat_group WHERE conversation_id = #{conversationId}
+    </select>
+</mapper>

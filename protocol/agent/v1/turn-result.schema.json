@@ -1,0 +1,211 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "agent/v1/turn-result.schema.json",
+  "type": "object",
+  "required": [
+    "type",
+    "data"
+  ],
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "turnResult"
+    },
+    "id": {
+      "type": "string"
+    },
+    "replyTo": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "conversationId",
+        "turnId",
+        "outcome",
+        "finishedAt"
+      ],
+      "properties": {
+        "conversationId": {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        },
+        "turnId": {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        },
+        "outcome": {
+          "enum": [
+            "replied",
+            "noReply",
+            "cancelled",
+            "failed"
+          ]
+        },
+        "reply": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "required": [
+            "format",
+            "text",
+            "attachmentIds"
+          ],
+          "properties": {
+            "format": {
+              "const": "markdown"
+            },
+            "text": {
+              "type": "string",
+              "maxLength": 16000
+            },
+            "attachmentIds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              },
+              "maxItems": 6,
+              "uniqueItems": true
+            }
+          },
+          "anyOf": [
+            {
+              "properties": {
+                "text": {
+                  "minLength": 1
+                }
+              }
+            },
+            {
+              "properties": {
+                "attachmentIds": {
+                  "minItems": 1
+                }
+              }
+            }
+          ]
+        },
+        "thinking": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "required": [
+            "text",
+            "truncated",
+            "originalBytes"
+          ],
+          "properties": {
+            "text": {
+              "type": "string",
+              "x-maxUtf8Bytes": 65536
+            },
+            "truncated": {
+              "type": "boolean"
+            },
+            "originalBytes": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "runtime": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "required": [
+            "model"
+          ],
+          "properties": {
+            "model": {
+              "type": "string"
+            }
+          }
+        },
+        "error": {
+          "$ref": "../../common/error.schema.json"
+        },
+        "finishedAt": {
+          "$ref": "../../common/timestamp.schema.json"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "replied"
+              }
+            },
+            "required": [
+              "outcome"
+            ]
+          },
+          "then": {
+            "required": [
+              "reply"
+            ],
+            "not": {
+              "required": [
+                "error"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "failed"
+              }
+            },
+            "required": [
+              "outcome"
+            ]
+          },
+          "then": {
+            "required": [
+              "error"
+            ],
+            "not": {
+              "required": [
+                "reply"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "outcome": {
+                "enum": [
+                  "noReply",
+                  "cancelled"
+                ]
+              }
+            },
+            "required": [
+              "outcome"
+            ]
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "reply"
+                  ]
+                },
+                {
+                  "required": [
+                    "error"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "type": "messageAccepted",
+  "replyTo": "send-1",
+  "data": {
+    "clientRequestId": "req-1",
+    "receipt": {
+      "messageId": "5001",
+      "seq": "88",
+      "sentAt": "2026-10-30 08:00:00"
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": "0.0.4",
+  "frame": {
+    "maxBytes": 1048576
+  },
+  "message": {
+    "maxTextCodePoints": 16000,
+    "maxAttachments": 5,
+    "maxFullTextAttachments": 1,
+    "maxFileBytes": 20971520
+  },
+  "turn": {
+    "offlineGraceSeconds": 600,
+    "idleTimeoutSeconds": 600,
+    "thinkingMaxBytes": 65536,
+    "historyMaxItems": 10
+  },
+  "web": {
+    "syncIntervalSeconds": {
+      "default": 30,
+      "min": 10,
+      "max": 300
+    },
+    "receiptRetentionDays": 7,
+    "requestVerificationHours": 24
+  }
+}

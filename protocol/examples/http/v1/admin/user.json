@@ -1,0 +1,59 @@
+{
+  "request": {
+    "id": "42"
+  },
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "code": 200,
+        "message": "success",
+        "data": {
+          "id": "42",
+          "type": "human",
+          "nickname": "Example",
+          "status": "active",
+          "email": "person@example.org",
+          "ownerId": null,
+          "runtime": null,
+          "agentLimit": null,
+          "banReason": null,
+          "bannedAt": null,
+          "createdAt": "2026-11-04 00:00:00",
+          "banSource": null,
+          "cleanupStatus": null,
+          "agentCount": 0,
+          "agents": []
+        },
+        "traceId": "0123456789abcdef0123456789abcdef"
+      }
+    },
+    {
+      "status": 200,
+      "body": {
+        "code": 40001,
+        "message": "Login failed",
+        "data": null,
+        "traceId": "0123456789abcdef0123456789abcdef"
+      }
+    },
+    {
+      "status": 401,
+      "body": {
+        "code": 10001,
+        "message": "Authentication required",
+        "data": null,
+        "traceId": "0123456789abcdef0123456789abcdef"
+      }
+    },
+    {
+      "status": 503,
+      "body": {
+        "code": 10002,
+        "message": "Authentication unavailable",
+        "data": null,
+        "traceId": "0123456789abcdef0123456789abcdef"
+      }
+    }
+  ]
+}

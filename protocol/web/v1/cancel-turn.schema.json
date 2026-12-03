@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "web/v1/cancel-turn.schema.json",
+  "type": "object",
+  "required": [
+    "type",
+    "data",
+    "id"
+  ],
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "cancelTurn"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "replyTo": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "seq": {
+      "type": "string",
+      "pattern": "^[0-9]+$"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "conversationId",
+        "turnId",
+        "reason"
+      ],
+      "properties": {
+        "conversationId": {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        },
+        "turnId": {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        },
+        "reason": {
+          "const": "senderRequested"
+        }
+      }
+    }
+  }
+}

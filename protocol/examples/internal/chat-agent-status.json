@@ -1,0 +1,20 @@
+{
+  "request": {
+    "agentId": "1842"
+  },
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "code": 200,
+        "message": "ok",
+        "data": {
+          "agentId": "1842",
+          "online": false,
+          "model": null
+        },
+        "traceId": "trace-1"
+      }
+    }
+  ]
+}

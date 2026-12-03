@@ -1,0 +1,282 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.chat.delivery.mapper.AgentTurnMapper">
+    <sql id="columns">
+        conversation_id, turn_id, trigger_message_id, trigger_seq, agent_id, membership_id, context_epoch,
+        context_from_seq, context_to_seq, prompt_version, state, state_version, trigger_sent_at, received_at,
+        result_digest, reply_message_id, error, model, cancel_reason, resolved_at, trigger_sender_id,
+        trigger_sender_type, trigger_membership_id, owner_id, recovery_generation, sent_at, sent_connection_id,
+        in_flight, created_at, updated_at
+    </sql>
+
+    <!-- Only the owner, directly or acting as the Agent, learns that thinking exists. -->
+    <select id="countThinking" resultType="long">
+        SELECT COUNT(*) FROM agent_turn a
+        JOIN turn_thinking t ON t.conversation_id = a.conversation_id AND t.turn_id = a.turn_id
+        WHERE a.conversation_id = #{conversationId} AND a.turn_id = #{turnId}
+          AND t.created_at &gt; #{since}
+    </select>
+
+    <select id="find" resultType="com.duofolk.chat.delivery.entity.AgentTurnDO">
+        SELECT <include refid="columns"/> FROM agent_turn
+        WHERE conversation_id = #{conversationId} AND turn_id = #{turnId}
+    </select>
+
+    <insert id="insertTurn">
+        INSERT INTO agent_turn(conversation_id, turn_id, trigger_message_id, trigger_seq, agent_id, membership_id,
+            context_epoch, context_from_seq, context_to_seq, prompt_version, state, trigger_sent_at,
+            created_at, updated_at, trigger_sender_id, trigger_sender_type,
+            trigger_membership_id, owner_id, cancel_reason, resolved_at, recovery_generation)
+        VALUES (#{conversationId}, #{turnId}, #{triggerMessageId}, #{triggerSeq}, #{agentId}, #{membershipId},
+            #{contextEpoch}, #{contextFromSeq}, #{contextToSeq}, #{promptVersion}, #{state}, #{triggerSentAt},
+            #{createdAt}, #{updatedAt}, #{triggerSenderId}, #{triggerSenderType},
+            #{triggerMembershipId}, #{ownerId}, #{cancelReason}, #{resolvedAt}, #{recoveryGeneration})
+    </insert>
+
+    <select id="listOpenByTrigger" resultType="com.duofolk.chat.delivery.entity.AgentTurnDO">
+        SELECT conversation_id, turn_id FROM agent_turn
+        WHERE conversation_id = #{conversationId} AND trigger_message_id = #{triggerMessageId}
+          AND state IN ('queued', 'processing')
+    </select>
+
+    <select id="listOpenForMembership" resultType="com.duofolk.chat.delivery.entity.AgentTurnDO">
+        SELECT conversation_id, turn_id FROM agent_turn
+        WHERE conversation_id = #{conversationId} AND state IN ('queued', 'processing')
+          AND ((agent_id = #{userId} AND membership_id = #{membershipId})
+            OR (trigger_sender_id = #{userId} AND trigger_membership_id = #{membershipId}))
+    </select>
+
+    <select id="listOpenByConversation" resultType="com.duofolk.chat.delivery.entity.AgentTurnDO">
+        SELECT conversation_id, turn_id FROM agent_turn
+        WHERE conversation_id = #{conversationId} AND state IN ('queued', 'processing')
+    </select>
+
+    <!-- By primary key, so only these rows are locked; a turn that ended since its candidate read is left out. -->
+    <select id="lockUnfinished" resultType="com.duofolk.chat.delivery.entity.AgentTurnDO">
+        SELECT <include refid="columns"/> FROM agent_turn
+        WHERE conversation_id = #{conversationId} AND state IN ('queued', 'processing') AND turn_id IN
+        <foreach collection="turnIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY turn_id FOR UPDATE
+    </select>
+
+    <update id="cancelLocked">
+        UPDATE agent_turn SET state = 'cancelled', cancel_reason = #{reason}, state_version = state_version + 1,
+            resolved_at = #{now}, updated_at = #{now}
+        WHERE conversation_id = #{conversationId} AND state IN ('queued', 'processing') AND turn_id IN
+        <foreach collection="turnIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </update>
+
+    <!-- The turns of these Agents that have not ended. -->
+    <select id="listOpenByAgents" resultType="com.duofolk.chat.delivery.entity.AgentTurnDO">
+        SELECT <include refid="columns"/> FROM agent_turn
+        WHERE conversation_id = #{conversationId} AND state IN ('queued', 'processing') AND agent_id IN
+        <foreach collection="agentIds" item="agent" open="(" separator="," close=")">#{agent}</foreach>
+        ORDER BY turn_id
+    </select>
+
+    <!-- The viewer's own triggers, by turn or by trigger message; ids are compared as the client sent them. -->
+    <select id="listForViewer" resultType="com.duofolk.chat.delivery.entity.AgentTurnDO">
+        SELECT <include refid="columns"/> FROM agent_turn
+        WHERE conversation_id = #{conversationId} AND trigger_sender_id = #{viewer}
+          AND (
+            <trim prefixOverrides="OR">
+                <if test="turnIds != null and !turnIds.isEmpty()">
+                    turn_id IN <foreach collection="turnIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+                </if>
+                <if test="messageIds != null and !messageIds.isEmpty()">
+                    OR trigger_message_id IN
+                    <foreach collection="messageIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+                </if>
+            </trim>
+          )
+        ORDER BY turn_id
+    </select>
+
+    <update id="cancel">
+        UPDATE agent_turn SET state = 'cancelled', cancel_reason = #{reason}, state_version = state_version + 1,
+            resolved_at = #{now}, updated_at = #{now}
+        WHERE conversation_id = #{conversationId} AND turn_id = #{turnId} AND state IN ('queued', 'processing')
+            AND state_version = #{stateVersion}
+    </update>
+
+    <update id="clearModelForTrigger">
+        UPDATE agent_turn SET model = NULL
+        WHERE conversation_id = #{conversationId} AND trigger_message_id = #{triggerMessageId}
+    </update>
+
+    <!-- The turn holding the conversation's slot comes first, then the queue in order. -->
+    <select id="listSendable" resultType="com.duofolk.chat.delivery.entity.AgentTurnDO">
+        SELECT <include refid="columns"/> FROM agent_turn
+        WHERE conversation_id = #{conversationId} AND agent_id = #{agentId} AND (in_flight = TRUE OR state = 'queued')
+        ORDER BY in_flight DESC, turn_id LIMIT #{limit}
+    </select>
+
+    <resultMap id="trigger" type="com.duofolk.chat.delivery.entity.TurnTriggerDO">
+        <result property="senderMembershipId" column="s_membership_id"/>
+        <association property="message" javaType="com.duofolk.chat.messaging.entity.MessageDO" columnPrefix="m_"
+            autoMapping="true"/>
+    </resultMap>
+
+    <!-- Either may be missing, so the row is anchored on a constant; null when both are. -->
+    <select id="selectTrigger" resultMap="trigger">
+        SELECT m.conversation_id AS m_conversation_id, m.id AS m_id, m.seq AS m_seq, m.kind AS m_kind,
+            m.sender_id AS m_sender_id, m.sender_type AS m_sender_type, m.content AS m_content,
+            m.mentions AS m_mentions, m.status AS m_status, m.message_version AS m_message_version,
+            m.request_kind AS m_request_kind, m.client_request_id AS m_client_request_id,
+            m.request_digest AS m_request_digest, m.turn_id AS m_turn_id, m.sent_at AS m_sent_at,
+            m.trigger_message_id AS m_trigger_message_id, m.quote_message_id AS m_quote_message_id,
+            m.fanout_state AS m_fanout_state, s.membership_id AS s_membership_id
+        FROM (SELECT 1) one
+        LEFT JOIN message m ON m.conversation_id = #{conversationId} AND m.id = #{messageId}
+        LEFT JOIN conversation_member s ON s.conversation_id = #{conversationId} AND s.user_id = #{senderId}
+            AND s.membership_id = #{senderMembershipId}
+    </select>
+
+    <!-- Takes the conversation's slot; the caller holds the conversation lock. -->
+    <update id="claim">
+        UPDATE agent_turn SET in_flight = TRUE, sent_at = #{now}, sent_connection_id = #{connection},
+            updated_at = #{now}
+        WHERE conversation_id = #{conversationId} AND turn_id = #{turnId}
+    </update>
+
+    <update id="markSent">
+        UPDATE agent_turn SET sent_at = #{sentAt}, sent_connection_id = #{connection}
+        WHERE conversation_id = #{conversationId} AND turn_id = #{turnId}
+    </update>
+
+    <update id="moveConnection">
+        UPDATE agent_turn SET sent_connection_id = #{connection}
+        WHERE conversation_id = #{conversationId} AND turn_id = #{turnId}
+    </update>
+
+    <!-- From the acknowledgement on, a queued turn is processing and is never sent again. Only the first counts. -->
+    <update id="acknowledge">
+        UPDATE agent_turn SET received_at = #{now}, sent_connection_id = #{connection},
+            state_version = state_version + IF(state = 'queued', 1, 0),
+            state = IF(state = 'queued', 'processing', state), updated_at = #{now}
+        WHERE conversation_id = #{conversationId} AND turn_id = #{turnId} AND in_flight AND received_at IS NULL
+    </update>
+
+    <!-- The acknowledgement of a turn nothing changed since it was sent, so its new state is known without a read. -->
+    <update id="acknowledgeQueued">
+        UPDATE agent_turn SET received_at = #{now}, sent_connection_id = #{connection},
+            state = 'processing', state_version = state_version + 1, updated_at = #{now}
+        WHERE conversation_id = #{conversationId} AND turn_id = #{turnId} AND agent_id = #{agentId} AND in_flight
+            AND received_at IS NULL AND state = 'queued' AND state_version = #{stateVersion}
+    </update>
+
+    <update id="setResultDigest">
+        UPDATE agent_turn SET result_digest = #{digest} WHERE conversation_id = #{conversationId} AND turn_id = #{turnId}
+    </update>
+
+    <update id="setModel">
+        UPDATE agent_turn SET model = #{model} WHERE conversation_id = #{conversationId} AND turn_id = #{turnId}
+    </update>
+
+    <!--
+        A turn with what decides whether it may still publish its result, read without a lock: the conditional
+        insert of the reply checks the memberships and the friendship again when it writes, and the conditional
+        update of the outcome finds out whether the turn changed since.
+    -->
+    <select id="findForResult" resultType="com.duofolk.chat.delivery.entity.TurnResultLockDO">
+        SELECT
+            t.conversation_id, t.turn_id, t.trigger_message_id, t.trigger_seq, t.agent_id, t.membership_id,
+            t.context_epoch, t.context_from_seq, t.context_to_seq, t.prompt_version, t.state, t.state_version,
+            t.trigger_sent_at, t.received_at, t.result_digest, t.reply_message_id, t.error, t.model,
+            t.cancel_reason, t.resolved_at, t.trigger_sender_id, t.trigger_sender_type, t.trigger_membership_id,
+            t.owner_id, t.recovery_generation, t.sent_at, t.sent_connection_id, t.in_flight, t.created_at,
+            t.updated_at,
+            c.kind AS conversation_kind, c.relationship_active, g.status AS group_status,
+            EXISTS(SELECT 1 FROM conversation_member m WHERE m.conversation_id = t.conversation_id
+                AND m.user_id = t.agent_id AND m.membership_id = t.membership_id
+                AND m.visible_from_seq &lt;= t.trigger_seq) AS agent_member,
+            (t.trigger_sender_id IS NULL OR EXISTS(SELECT 1 FROM conversation_member s
+                WHERE s.conversation_id = t.conversation_id AND s.user_id = t.trigger_sender_id
+                AND s.membership_id = t.trigger_membership_id)) AS sender_member,
+            EXISTS(SELECT 1 FROM message x WHERE x.conversation_id = t.conversation_id
+                AND x.id = t.trigger_message_id AND x.status = 'normal' AND x.sent_at &gt; #{cutoff}) AS trigger_live,
+            a.context_epoch AS current_epoch
+        FROM agent_turn t
+        JOIN conversation c ON c.id = t.conversation_id
+        LEFT JOIN chat_group g ON g.conversation_id = t.conversation_id
+        LEFT JOIN agent_context a ON a.conversation_id = t.conversation_id AND a.agent_id = t.agent_id
+        WHERE t.conversation_id = #{conversationId} AND t.turn_id = #{turnId}
+    </select>
+
+    <!-- A turn's one outcome, which also frees its slot; 0 when the turn is no longer in flight without one. -->
+    <update id="completeAndRelease">
+        UPDATE agent_turn SET state = #{state}, result_digest = #{digest}, reply_message_id = #{replyMessageId},
+            error = #{error}, model = #{model}, received_at = COALESCE(received_at, #{now}), resolved_at = #{now},
+            updated_at = #{now}, state_version = state_version + 1, in_flight = FALSE
+        WHERE conversation_id = #{conversationId} AND turn_id = #{turnId} AND in_flight = TRUE
+            AND result_digest IS NULL AND state IN ('queued', 'processing')
+    </update>
+
+    <update id="finish">
+        UPDATE agent_turn SET state = #{state}, error = #{error}, resolved_at = #{now}, updated_at = #{now},
+            state_version = state_version + 1
+        WHERE conversation_id = #{conversationId} AND turn_id = #{turnId} AND state IN ('queued', 'processing')
+    </update>
+
+    <!-- Conditional: only the call that frees the slot wakes the Agent. -->
+    <update id="release">
+        UPDATE agent_turn SET in_flight = FALSE
+        WHERE conversation_id = #{conversationId} AND turn_id = #{turnId} AND in_flight = TRUE
+    </update>
+
+    <select id="listInFlight" resultType="com.duofolk.chat.delivery.entity.AgentTurnDO">
+        SELECT conversation_id, turn_id FROM agent_turn
+        WHERE agent_id = #{agentId} AND in_flight = TRUE ORDER BY conversation_id, turn_id
+    </select>
+
+    <select id="listWaiting" resultType="com.duofolk.chat.delivery.entity.AgentTurnDO">
+        SELECT conversation_id, turn_id, agent_id, created_at FROM agent_turn
+        WHERE state = 'queued' AND created_at &lt;= #{createdBefore} ORDER BY created_at LIMIT 500
+    </select>
+
+    <!-- Unfinished turns are few, so the state index narrows this before the owner filter. -->
+    <select id="listUnfinishedForOwner" resultType="com.duofolk.chat.delivery.entity.AgentTurnDO">
+        SELECT conversation_id, turn_id FROM agent_turn
+        WHERE state IN ('queued', 'processing') AND owner_id = #{ownerId}
+        ORDER BY conversation_id, turn_id
+    </select>
+
+    <select id="listUnconfirmedStops" resultType="com.duofolk.chat.delivery.entity.AgentTurnDO">
+        SELECT conversation_id, turn_id, agent_id, cancel_reason FROM agent_turn
+        WHERE in_flight = TRUE AND state = 'cancelled' AND updated_at &lt;= #{updatedBefore}
+        ORDER BY updated_at LIMIT 500
+    </select>
+
+    <select id="listQueuedAgents" resultType="long">
+        SELECT DISTINCT agent_id FROM agent_turn WHERE state = 'queued' AND in_flight = FALSE LIMIT 1000
+    </select>
+
+    <select id="listPendingConversations" resultType="long">
+        SELECT DISTINCT conversation_id FROM agent_turn WHERE agent_id = #{agentId} AND state = 'queued' LIMIT 1000
+    </select>
+
+    <select id="listDueResends" resultType="com.duofolk.chat.delivery.entity.AgentTurnDO">
+        SELECT conversation_id, turn_id FROM agent_turn
+        WHERE agent_id = #{agentId} AND in_flight = TRUE AND state = 'queued' AND received_at IS NULL
+          AND sent_connection_id = #{connection} AND sent_at &lt;= #{before}
+        ORDER BY conversation_id, turn_id LIMIT 200
+    </select>
+
+    <!-- Turns left unresolved by a restored backup. -->
+    <select id="listInterrupted" resultType="com.duofolk.chat.delivery.entity.AgentTurnDO">
+        SELECT conversation_id, turn_id FROM agent_turn
+        WHERE resolved_at IS NULL AND recovery_generation &lt;&gt; #{generation} LIMIT 100
+    </select>
+
+    <select id="countQueued" resultType="long">
+        SELECT COUNT(*) FROM agent_turn WHERE state = 'queued'
+    </select>
+
+    <select id="countAllInFlight" resultType="long">
+        SELECT COUNT(*) FROM agent_turn WHERE in_flight = TRUE
+    </select>
+
+    <select id="countFromAgents" resultType="long">
+        SELECT COUNT(*) FROM agent_turn WHERE trigger_sender_type = 'agent'
+    </select>
+</mapper>

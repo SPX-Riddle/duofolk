@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.common.mq.mapper.BusinessTaskMapper">
+    <!-- One task per event, purpose and target; a replayed page adds nothing. -->
+    <insert id="insertPending">
+        INSERT INTO business_task(task_id, purpose, target_key, state, next_attempt_at, event_id)
+        VALUES (#{taskId}, #{purpose}, #{targetKey}, 'PENDING', UTC_TIMESTAMP(3), #{eventId})
+        ON DUPLICATE KEY UPDATE task_id = task_id
+    </insert>
+
+    <insert id="insertPendingAll">
+        INSERT INTO business_task(task_id, purpose, target_key, state, next_attempt_at, event_id)
+        VALUES
+        <foreach collection="tasks" item="t" separator=",">
+            (#{t.taskId}, #{t.purpose}, #{t.targetKey}, 'PENDING', UTC_TIMESTAMP(3), #{t.eventId})
+        </foreach>
+        ON DUPLICATE KEY UPDATE task_id = task_id
+    </insert>
+
+    <!-- Replicas claim disjoint tasks. -->
+    <select id="lockDue" resultType="com.duofolk.common.mq.entity.ClaimedTaskDO">
+        SELECT t.task_id, t.event_id, e.topic, t.purpose, t.target_key, e.payload, t.attempts, e.traceparent
+        FROM business_task t JOIN outbox_event e ON e.event_id = t.event_id
+        WHERE t.state &lt;&gt; 'COMPLETED' AND t.next_attempt_at &lt;= UTC_TIMESTAMP(3)
+          AND e.recovery_generation = #{generation}
+        ORDER BY t.next_attempt_at, t.task_id LIMIT #{limit} FOR UPDATE SKIP LOCKED
+    </select>
+
+    <update id="claim">
+        UPDATE business_task SET state = 'RUNNING', claim_token = #{token}, attempts = attempts + 1,
+            next_attempt_at = TIMESTAMPADD(MICROSECOND, #{leaseMicros}, UTC_TIMESTAMP(3))
+        WHERE task_id = #{taskId}
+    </update>
+
+    <!-- Conditional on the claim: a late result of an expired claim changes nothing. -->
+    <update id="release">
+        UPDATE business_task SET state = 'PENDING', claim_token = NULL,
+            next_attempt_at = TIMESTAMPADD(MICROSECOND, #{delayMicros}, UTC_TIMESTAMP(3))
+        WHERE task_id = #{taskId} AND claim_token = #{token} AND state = 'RUNNING'
+    </update>
+
+    <!-- The broker accepted the claimed send, which delivers it (09 section 5.5). Conditional like release. -->
+    <update id="completeClaimed">
+        UPDATE business_task SET state = 'COMPLETED', completed_at = UTC_TIMESTAMP(3), claim_token = NULL
+        WHERE task_id = #{taskId} AND claim_token = #{token} AND state = 'RUNNING'
+    </update>
+
+    <update id="complete">
+        UPDATE business_task SET state = 'COMPLETED', completed_at = UTC_TIMESTAMP(3), claim_token = NULL
+        WHERE task_id = #{taskId} AND state &lt;&gt; 'COMPLETED'
+    </update>
+
+    <delete id="deleteForEvent">
+        DELETE FROM business_task WHERE event_id = #{eventId}
+    </delete>
+
+    <select id="countOpen" resultType="long">
+        SELECT COUNT(*) FROM business_task WHERE state &lt;&gt; 'COMPLETED'
+    </select>
+</mapper>

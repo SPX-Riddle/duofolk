@@ -1,0 +1,41 @@
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Java
+target/
+*.class
+
+# Node
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Go
+/connector/bin/
+
+# Local env and secrets
+.env
+.env.*
+!.env.example
+!/web/.env.development
+*.pem
+*.key
+
+# Connector local development signing keys
+/connector/.devkey/
+/connector/compat-reports/
+
+# Web generated artifacts and caches
+/web/test-results/
+/web/.cache/
+
+# Logs from running services directly for local diagnosis
+/server/*/logs/
+/web/logs/
+
+# Deployment state: generated secrets and certificates
+/deploy/selfhost/.secrets/
+/deploy/selfhost/certs/

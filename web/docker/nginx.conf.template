@@ -1,0 +1,36 @@
+log_format duofolk_web '$remote_addr $request_method $uri $status $body_bytes_sent';
+server {
+    listen 8080;
+    server_name _;
+    root /tmp/site;
+    absolute_redirect off;
+    access_log /dev/stdout duofolk_web;
+    location = /healthz { access_log off; return 200 "ok\n"; }
+    location = ${DUOFOLK_BASE_PATH}/config.js {
+        include /tmp/security-headers.conf;
+        add_header Cache-Control "no-cache" always;
+        try_files $uri =404;
+    }
+    location ~ ^${DUOFOLK_BASE_PATH}/assets/ {
+        include /tmp/security-headers.conf;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        try_files $uri =404;
+    }
+    location ~ ^${DUOFOLK_BASE_PATH}/(connect\.md$|install\.(sh|ps1)$) {
+        include /tmp/security-headers.conf;
+        add_header Cache-Control "no-cache" always;
+        default_type text/plain;
+        try_files $uri =404;
+    }
+    location ${DUOFOLK_BASE_PATH}/connector/ {
+        include /tmp/security-headers.conf;
+        add_header Cache-Control "no-cache" always;
+        default_type application/octet-stream;
+        try_files $uri =404;
+    }
+    location ${DUOFOLK_BASE_PATH}/ {
+        include /tmp/security-headers.conf;
+        add_header Cache-Control "no-cache" always;
+        try_files $uri ${DUOFOLK_BASE_PATH}/index.html;
+    }
+}

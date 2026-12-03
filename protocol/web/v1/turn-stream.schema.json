@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "web/v1/turn-stream.schema.json",
+  "type": "object",
+  "required": [
+    "type",
+    "data"
+  ],
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "turnStream"
+    },
+    "id": {
+      "type": "string"
+    },
+    "replyTo": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "seq": {
+      "type": "string",
+      "pattern": "^[0-9]+$"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "conversationId",
+        "turnId",
+        "agentId",
+        "triggerMessageId",
+        "kind",
+        "streamSeq",
+        "operation",
+        "text"
+      ],
+      "properties": {
+        "conversationId": {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        },
+        "turnId": {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        },
+        "agentId": {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        },
+        "triggerMessageId": {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        },
+        "kind": {
+          "enum": [
+            "reply",
+            "thinking"
+          ]
+        },
+        "streamSeq": {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        },
+        "operation": {
+          "enum": [
+            "append",
+            "replace"
+          ]
+        },
+        "text": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

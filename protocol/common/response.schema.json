@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "common/response.schema.json",
+  "type": "object",
+  "required": [
+    "code",
+    "message",
+    "data",
+    "traceId"
+  ],
+  "properties": {
+    "code": {
+      "anyOf": [
+        {
+          "const": 200
+        },
+        {
+          "$ref": "error-code.schema.json"
+        }
+      ]
+    },
+    "message": {
+      "type": "string"
+    },
+    "data": {
+      "type": [
+        "object",
+        "array",
+        "null"
+      ]
+    },
+    "traceId": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "additionalProperties": true
+}

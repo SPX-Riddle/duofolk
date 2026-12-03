@@ -1,0 +1,41 @@
+.flyout {
+  z-index: 46;
+  width: max-content;
+  min-width: 160px;
+  max-width: calc(100vw - 16px);
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+}
+
+.flyout > button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--ink-secondary);
+  background: transparent;
+  font-size: 13px;
+  text-align: left;
+}
+
+.flyout > button:hover {
+  background: var(--hover);
+}
+
+.flyout > button[aria-checked='true'] {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.flyout > button > svg {
+  width: 15px;
+  height: 15px;
+  color: var(--primary);
+}

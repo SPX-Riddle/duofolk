@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "web/v1/read-marked.schema.json",
+  "type": "object",
+  "required": [
+    "type",
+    "replyTo",
+    "data"
+  ],
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "readMarked"
+    },
+    "id": {
+      "type": "string"
+    },
+    "replyTo": {
+      "type": "string",
+      "minLength": 1
+    },
+    "seq": {
+      "type": "string",
+      "pattern": "^[0-9]+$"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "conversationId",
+        "readSeq"
+      ],
+      "properties": {
+        "conversationId": {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        },
+        "readSeq": {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "web/v1/inbox-synced.schema.json",
+  "type": "object",
+  "required": [
+    "type",
+    "replyTo",
+    "data"
+  ],
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "inboxSynced"
+    },
+    "id": {
+      "type": "string"
+    },
+    "replyTo": {
+      "type": "string",
+      "minLength": 1
+    },
+    "seq": {
+      "type": "string",
+      "pattern": "^[0-9]+$"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "inboxSeq",
+        "events",
+        "hasMore",
+        "resetRequired"
+      ],
+      "properties": {
+        "inboxSeq": {
+          "description": "The newest event number; after resetRequired, the client reloads and starts from it.",
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        },
+        "events": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "$ref": "../../common/inbox-event.schema.json"
+          }
+        },
+        "hasMore": {
+          "type": "boolean"
+        },
+        "resetRequired": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

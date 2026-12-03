@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.chat.delivery.mapper.AgentContextMapper">
+    <insert id="insertInitial">
+        INSERT INTO agent_context(conversation_id, agent_id, context_epoch) VALUES (#{conversationId}, #{agentId}, 1)
+        ON DUPLICATE KEY UPDATE agent_id = agent_id
+    </insert>
+
+    <insert id="insertInitialAll">
+        INSERT INTO agent_context(conversation_id, agent_id, context_epoch) VALUES
+        <foreach collection="agentIds" item="agent" separator=",">(#{conversationId}, #{agent}, 1)</foreach>
+        ON DUPLICATE KEY UPDATE agent_id = agent_id
+    </insert>
+
+    <select id="findAll" resultType="com.duofolk.chat.delivery.entity.AgentContextDO">
+        SELECT conversation_id, agent_id, context_epoch FROM agent_context
+        WHERE conversation_id = #{conversationId} AND agent_id IN
+        <foreach collection="agentIds" item="agent" open="(" separator="," close=")">#{agent}</foreach>
+    </select>
+
+    <!-- The conversation row is locked, so each epoch is the one read before. -->
+    <update id="raiseEpochs">
+        UPDATE agent_context SET context_epoch = context_epoch + 1 WHERE conversation_id = #{conversationId}
+        AND agent_id IN <foreach collection="agentIds" item="agent" open="(" separator="," close=")">#{agent}</foreach>
+    </update>
+
+    <select id="find" resultType="com.duofolk.chat.delivery.entity.AgentContextDO">
+        SELECT conversation_id, agent_id, context_epoch FROM agent_context
+        WHERE conversation_id = #{conversationId} AND agent_id = #{agentId}
+    </select>
+
+    <update id="setEpoch">
+        UPDATE agent_context SET context_epoch = #{epoch} WHERE conversation_id = #{conversationId} AND agent_id = #{agentId}
+    </update>
+
+    <resultMap id="turnLock" type="com.duofolk.chat.delivery.entity.TurnLockDO">
+        <result property="groupStatus" column="group_status" javaType="com.duofolk.chat.messaging.model.GroupStatus"/>
+        <result property="groupName" column="group_name"/>
+        <result property="agentId" column="a_agent_id"/>
+        <result property="contextEpoch" column="a_context_epoch"/>
+        <result property="contextFromSeq" column="v_from_seq"/>
+        <result property="contextKey" column="v_context_key"/>
+        <result property="currentConnection" column="current_connection"/>
+        <association property="conversation" javaType="com.duofolk.chat.conversation.entity.ConversationDO"
+            autoMapping="true"/>
+        <association property="member" javaType="com.duofolk.chat.conversation.entity.ConversationMemberDO"
+            columnPrefix="m_" autoMapping="true"/>
+    </resultMap>
+
+    <sql id="lockedConversation">
+        c.id, c.kind, c.first_user_id, c.second_user_id, c.relationship_active, c.first_relation_version,
+        c.second_relation_version, c.last_seq, c.expired_before_seq, c.last_mention_all_seq, c.created_at,
+        c.updated_at, g.status AS group_status, g.name AS group_name,
+        a.agent_id AS a_agent_id, a.context_epoch AS a_context_epoch,
+        v.from_seq AS v_from_seq, v.context_key AS v_context_key
+    </sql>
+
+    <!-- The append lock with the group status and the current context of each Agent, one row per Agent that has
+        a context; only the conversation row is locked. -->
+    <select id="lockForTurns" resultMap="turnLock">
+        SELECT <include refid="lockedConversation"/>
+        FROM conversation c
+        LEFT JOIN chat_group g ON g.conversation_id = c.id
+        LEFT JOIN agent_context a ON a.conversation_id = c.id
+            AND a.agent_id IN <foreach collection="agentIds" item="agent" open="(" separator="," close=")">#{agent}</foreach>
+        LEFT JOIN agent_context_version v ON v.conversation_id = a.conversation_id AND v.agent_id = a.agent_id
+            AND v.context_epoch = a.context_epoch
+        WHERE c.id = #{id}
+        FOR UPDATE OF c
+    </select>
+
+    <!-- The same lock for sending one Agent's turn, with the Agent's member row and its current connection. -->
+    <select id="lockForSend" resultMap="turnLock">
+        SELECT <include refid="lockedConversation"/>,
+            m.conversation_id AS m_conversation_id, m.user_id AS m_user_id, m.membership_id AS m_membership_id,
+            m.role AS m_role, m.visible_from_seq AS m_visible_from_seq, m.read_seq AS m_read_seq,
+            m.hidden_at_seq AS m_hidden_at_seq, m.joined_at AS m_joined_at,
+            m.user_type AS m_user_type, m.owner_id AS m_owner_id, m.last_mention_seq AS m_last_mention_seq,
+            ac.connection_id AS current_connection
+        FROM conversation c
+        LEFT JOIN chat_group g ON g.conversation_id = c.id
+        LEFT JOIN conversation_member m ON m.conversation_id = c.id AND m.user_id = #{agentId}
+        LEFT JOIN agent_connection ac ON ac.agent_id = #{agentId}
+        LEFT JOIN agent_context a ON a.conversation_id = c.id AND a.agent_id = #{agentId}
+        LEFT JOIN agent_context_version v ON v.conversation_id = a.conversation_id AND v.agent_id = a.agent_id
+            AND v.context_epoch = a.context_epoch
+        WHERE c.id = #{id}
+        FOR UPDATE OF c
+    </select>
+</mapper>

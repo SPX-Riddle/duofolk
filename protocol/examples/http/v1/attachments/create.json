@@ -1,0 +1,55 @@
+{
+  "request": {
+    "name": "reply.md",
+    "mimeType": "text/markdown",
+    "size": 1024,
+    "conversationId": "4201",
+    "sha256": "d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2",
+    "turnId": "7001",
+    "purpose": "replyFullText"
+  },
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "code": 200,
+        "message": "ok",
+        "data": {
+          "attachmentId": "9002",
+          "uploadUrl": "https://storage.invalid/upload",
+          "method": "PUT",
+          "headers": {},
+          "expiresAt": "2026-10-30 08:05:00"
+        },
+        "traceId": "trace-1"
+      }
+    },
+    {
+      "status": 200,
+      "body": {
+        "code": 10010,
+        "message": "request rejected",
+        "data": null,
+        "traceId": "trace-1"
+      }
+    },
+    {
+      "status": 401,
+      "body": {
+        "code": 10001,
+        "message": "request rejected",
+        "data": null,
+        "traceId": "trace-1"
+      }
+    },
+    {
+      "status": 503,
+      "body": {
+        "code": 10002,
+        "message": "request rejected",
+        "data": null,
+        "traceId": "trace-1"
+      }
+    }
+  ]
+}

@@ -1,0 +1,316 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "internal/management-users.schema.json",
+  "type": "object",
+  "required": [
+    "request",
+    "responses"
+  ],
+  "properties": {
+    "request": {
+      "type": "object",
+      "properties": {
+        "cursor": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "q": {
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "human",
+            "agent"
+          ]
+        },
+        "status": {
+          "enum": [
+            "active",
+            "banned",
+            "deactivated"
+          ]
+        }
+      },
+      "required": []
+    },
+    "responses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "status",
+          "body"
+        ],
+        "properties": {
+          "status": {
+            "enum": [
+              200,
+              401,
+              503
+            ]
+          },
+          "body": {
+            "$ref": "../common/response.schema.json",
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "code": {
+                      "const": 200
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "pattern": "^[0-9]+$"
+                              },
+                              "type": {
+                                "enum": [
+                                  "human",
+                                  "agent"
+                                ]
+                              },
+                              "nickname": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "enum": [
+                                  "active",
+                                  "banned",
+                                  "deactivated"
+                                ]
+                              },
+                              "email": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "ownerId": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "pattern": "^[0-9]+$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "runtime": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "agentLimit": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ]
+                              },
+                              "banReason": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "bannedAt": {
+                                "anyOf": [
+                                  {
+                                    "$ref": "../common/timestamp.schema.json"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "createdAt": {
+                                "$ref": "../common/timestamp.schema.json"
+                              },
+                              "banSource": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "cleanupStatus": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "agentCount": {
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "type",
+                              "nickname",
+                              "status",
+                              "email",
+                              "ownerId",
+                              "runtime",
+                              "agentLimit",
+                              "banReason",
+                              "bannedAt",
+                              "createdAt",
+                              "banSource",
+                              "cleanupStatus",
+                              "agentCount"
+                            ]
+                          }
+                        },
+                        "nextCursor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "items",
+                        "nextCursor"
+                      ]
+                    }
+                  }
+                },
+                "else": {
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "object",
+                          "required": [],
+                          "properties": {
+                            "retryAfterSeconds": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "reason": {
+                              "type": "string"
+                            },
+                            "bannedAt": {
+                              "$ref": "../common/timestamp.schema.json"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": 401
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "properties": {
+                "body": {
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        10001,
+                        10003
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": 503
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "properties": {
+                "body": {
+                  "properties": {
+                    "code": {
+                      "const": 10002
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": 200
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "properties": {
+                "body": {
+                  "properties": {
+                    "code": {
+                      "not": {
+                        "enum": [
+                          10001,
+                          10002,
+                          10003
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "minItems": 2
+    }
+  },
+  "xErrors": [
+    200,
+    401,
+    503
+  ]
+}

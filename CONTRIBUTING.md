@@ -1,0 +1,51 @@
+# Contributing to duofolk
+
+Thank you for your interest in contributing to **duofolk**!
+
+## Prerequisites
+
+- **Protocol**: Node.js 24+ and pnpm
+- **Server**: JDK 25 and Docker (for Testcontainers integration tests)
+- **Web**: Node.js 24+ and Corepack (`pnpm`)
+- **Connector**: Go 1.25+
+
+## Guidelines
+
+- **Original code & compatible licenses**: Only introduce original code and dependencies with Apache-2.0-compatible licenses (Apache-2.0, MIT, BSD).
+- **No environment-specific values**: Never commit credentials, private IPs, or hardcoded base paths. Every deployment-specific value must come from configuration.
+- **Protocol first**: Update `protocol/` before changing wire formats or API payloads, and update server, web, and connector types and fixtures in the same change.
+- **Commit messages**: Use [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`).
+
+## Verification before opening a PR
+
+Run the checks for every component you touched:
+
+```sh
+# Protocol
+pnpm -C protocol validate
+
+# Server (formatting, Checkstyle, SpotBugs, unit & integration tests, license check)
+./server/mvnw -f server/pom.xml verify
+# To auto-format Java code:
+./server/mvnw -f server/pom.xml spotless:apply
+
+# Web
+cd web
+corepack pnpm install --frozen-lockfile
+corepack pnpm typecheck
+corepack pnpm lint
+corepack pnpm format:check
+corepack pnpm build
+corepack pnpm test
+
+# Connector
+go -C connector test -race ./...
+go -C connector test -race -tags duofolk_fake ./...
+go -C connector run ./tools/licenses
+go -C connector run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.6.2 run ./...
+go -C connector run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.6.2 run --build-tags duofolk_fake ./...
+```
+
+## License
+
+By contributing to duofolk, you agree that your contributions will be licensed under the [Apache License 2.0](LICENSE).

@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.user.friend.mapper.FriendRequestMapper">
+    <sql id="columns">id, from_id, to_id, message, remark, status, created_at, updated_at</sql>
+
+    <!--
+        Both users are already locked, and every friend and request write locks its users first, so what this
+        statement reads after the lock is current. The pending request is anchored on a constant: it may be missing.
+    -->
+    <select id="pairState" resultType="com.duofolk.user.friend.entity.FriendPairRow">
+        SELECT
+            EXISTS(SELECT 1 FROM friend f WHERE f.user_id = #{fromId} AND f.friend_id = #{toId}) AS from_has_to,
+            EXISTS(SELECT 1 FROM friend f WHERE f.user_id = #{toId} AND f.friend_id = #{fromId}) AS to_has_from,
+            (SELECT COUNT(*) FROM friend f WHERE f.user_id = #{fromId}) AS from_friends,
+            (SELECT COUNT(*) FROM friend f WHERE f.user_id = #{toId}) AS to_friends,
+            EXISTS(SELECT 1 FROM friend_request r WHERE r.from_id = #{fromId} AND r.to_id = #{toId}
+                AND r.status = 'rejected' AND r.updated_at &gt; UTC_TIMESTAMP(3) - INTERVAL 24 HOUR)
+                AS rejected_recently,
+            p.id AS pending_id, p.from_id AS pending_from_id, p.to_id AS pending_to_id,
+            p.message AS pending_message, p.remark AS pending_remark, p.created_at AS pending_created_at,
+            COALESCE(p.created_at &lt;= UTC_TIMESTAMP(3) - INTERVAL 30 DAY, FALSE) AS pending_expired
+        FROM (SELECT 1) one LEFT JOIN friend_request p ON p.pending_pair = #{pair}
+    </select>
+
+    <!--
+        Both users are already locked, and every friend write locks its users first, so the counts that this
+        statement reads after the lock are current. The status is the effective one, as in list.
+    -->
+    <select id="lockForDecision" resultType="com.duofolk.user.friend.entity.FriendDecisionRow">
+        SELECT r.id, r.from_id, r.to_id, r.message, r.remark,
+            CASE WHEN r.status = 'pending' AND r.created_at &lt;= UTC_TIMESTAMP(3) - INTERVAL 30 DAY
+                THEN 'expired' ELSE r.status END AS status,
+            r.created_at, r.updated_at,
+            (SELECT COUNT(*) FROM friend f WHERE f.user_id = r.from_id) AS from_friends,
+            (SELECT COUNT(*) FROM friend f WHERE f.user_id = r.to_id) AS to_friends,
+            EXISTS(SELECT 1 FROM friend f WHERE f.user_id = r.from_id AND f.friend_id = r.to_id) AS from_has_to,
+            EXISTS(SELECT 1 FROM friend f WHERE f.user_id = r.to_id AND f.friend_id = r.from_id) AS to_has_from
+        FROM friend_request r WHERE r.id = #{id} FOR UPDATE
+    </select>
+
+    <!-- The request and both users are already locked; one statement marks it and raises both versions. -->
+    <update id="acceptRaisingRelationVersions">
+        UPDATE friend_request r JOIN `user` u ON u.id IN (r.from_id, r.to_id)
+        SET r.status = 'accepted', r.updated_at = UTC_TIMESTAMP(3), u.relation_version = u.relation_version + 1
+        WHERE r.id = #{id}
+    </update>
+
+    <select id="findById" resultType="com.duofolk.user.friend.entity.FriendRequestDO">
+        SELECT <include refid="columns"/> FROM friend_request WHERE id = #{id}
+    </select>
+
+    <insert id="insertRequest">
+        INSERT INTO friend_request(id, from_id, to_id, message, remark, status, created_at, updated_at)
+        VALUES (#{id}, #{fromId}, #{toId}, #{message}, #{remark}, 'pending', #{createdAt}, #{createdAt})
+    </insert>
+
+    <update id="updateStatus">
+        UPDATE friend_request SET status = #{status}, updated_at = UTC_TIMESTAMP(3) WHERE id = #{id}
+    </update>
+
+    <update id="expirePair">
+        UPDATE friend_request SET status = 'expired', updated_at = created_at + INTERVAL 30 DAY
+        WHERE pending_pair = #{pair} AND created_at &lt;= UTC_TIMESTAMP(3) - INTERVAL 30 DAY
+    </update>
+
+    <!-- One index range per direction; with an OR the optimizer may scan, and lock, the whole table. -->
+    <delete id="deletePendingFrom">
+        DELETE FROM friend_request WHERE from_id = #{userId} AND status = 'pending'
+    </delete>
+
+    <delete id="deletePendingTo">
+        DELETE FROM friend_request WHERE to_id = #{userId} AND status = 'pending'
+    </delete>
+
+    <!-- Effective expiration is visible even before the cleanup scanner persists it. -->
+    <select id="list" resultType="com.duofolk.user.friend.entity.FriendRequestDO">
+        SELECT <include refid="columns"/> FROM friend_request
+        <where>
+            <choose>
+                <when test="box == 'all'">(to_id = #{actor} OR from_id = #{actor})</when>
+                <when test="box == 'incoming'">to_id = #{actor}</when>
+                <otherwise>from_id = #{actor}</otherwise>
+            </choose>
+            <if test="status != 'all'">
+                AND (CASE WHEN status = 'pending'
+                    AND created_at &lt;= UTC_TIMESTAMP(3) - INTERVAL 30 DAY
+                    THEN 'expired' ELSE status END) = #{status}
+            </if>
+            AND id &lt; #{before}
+        </where>
+        ORDER BY id DESC LIMIT #{limit}
+    </select>
+
+    <update id="expireStale">
+        UPDATE friend_request SET status = 'expired', updated_at = created_at + INTERVAL 30 DAY
+        WHERE status = 'pending' AND created_at &lt;= UTC_TIMESTAMP(3) - INTERVAL 30 DAY LIMIT 1000
+    </update>
+
+    <delete id="deleteStale">
+        DELETE FROM friend_request
+        WHERE status &lt;&gt; 'pending' AND updated_at &lt;= UTC_TIMESTAMP(3) - INTERVAL 90 DAY LIMIT 1000
+    </delete>
+</mapper>

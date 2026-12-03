@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.user.account.mapper.UserManagementReceiptMapper">
+    <sql id="columns">operation_id, action, request_digest, result_json, created_at</sql>
+    <insert id="insertOnDuplicate">
+        INSERT INTO user_management_receipt(operation_id, action, request_digest, created_at)
+        VALUES (#{operationId}, #{action}, #{digest}, UTC_TIMESTAMP(3))
+        ON DUPLICATE KEY UPDATE operation_id = operation_id
+    </insert>
+
+    <select id="lockById" resultType="com.duofolk.user.account.entity.UserManagementReceiptDO">
+        SELECT <include refid="columns"/> FROM user_management_receipt
+        WHERE operation_id = #{operationId} FOR UPDATE
+    </select>
+
+    <update id="updateResult">
+        UPDATE user_management_receipt SET result_json = #{resultJson} WHERE operation_id = #{operationId}
+    </update>
+</mapper>

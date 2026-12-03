@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "web/v1/presence.schema.json",
+  "type": "object",
+  "required": [
+    "type",
+    "data"
+  ],
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "presence"
+    },
+    "id": {
+      "type": "string"
+    },
+    "replyTo": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "seq": {
+      "type": "string",
+      "pattern": "^[0-9]+$"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "userId",
+        "state"
+      ],
+      "properties": {
+        "userId": {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        },
+        "state": {
+          "enum": [
+            "online",
+            "offline"
+          ]
+        }
+      }
+    }
+  }
+}

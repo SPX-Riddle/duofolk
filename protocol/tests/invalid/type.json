@@ -1,0 +1,6 @@
+{
+  "type": "hello",
+  "data": {
+    "protocol": 1
+  }
+}

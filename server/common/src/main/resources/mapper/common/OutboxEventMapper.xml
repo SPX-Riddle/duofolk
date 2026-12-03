@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.common.mq.mapper.OutboxEventMapper">
+    <insert id="insertEvent">
+        INSERT INTO outbox_event(event_id, topic, event_type, schema_version, aggregate_type, aggregate_id,
+            aggregate_version, payload, occurred_at, recovery_generation, traceparent)
+        VALUES (#{eventId}, #{topic}, #{eventType}, #{schemaVersion}, #{aggregateType}, #{aggregateId},
+            #{aggregateVersion}, #{payload}, #{occurredAt}, #{recoveryGeneration}, #{traceparent})
+    </insert>
+
+    <!-- The rows are new to this transaction, so nothing else can enumerate them before the commit. -->
+    <insert id="insertEnumerated">
+        INSERT INTO outbox_event(event_id, topic, event_type, schema_version, aggregate_type, aggregate_id,
+            aggregate_version, payload, occurred_at, recovery_generation, traceparent, enumeration_complete)
+        VALUES
+        <foreach collection="events" item="e" separator=",">
+            (#{e.eventId}, #{e.topic}, #{e.eventType}, #{e.schemaVersion}, #{e.aggregateType}, #{e.aggregateId},
+            #{e.aggregateVersion}, #{e.payload}, #{e.occurredAt}, #{e.recoveryGeneration}, #{e.traceparent}, TRUE)
+        </foreach>
+    </insert>
+
+    <select id="lockEvent" resultType="string">
+        SELECT event_id FROM outbox_event WHERE event_id = #{eventId} FOR UPDATE
+    </select>
+
+    <update id="setEnumeration">
+        UPDATE outbox_event SET enumeration_cursor = #{cursor}, enumeration_complete = #{complete}
+        WHERE event_id = #{eventId}
+    </update>
+
+    <!-- Fully enumerated events whose every task completed before the owner's recovery-safe watermark. -->
+    <select id="lockCleanable" resultType="string">
+        SELECT e.event_id FROM outbox_event e WHERE e.recovery_generation = #{generation}
+          AND e.enumeration_complete = TRUE AND e.occurred_at &lt; #{watermark}
+          AND NOT EXISTS(SELECT 1 FROM business_task t WHERE t.event_id = e.event_id
+            AND (t.state &lt;&gt; 'COMPLETED' OR t.completed_at &gt;= #{watermark}))
+        FOR UPDATE
+    </select>
+
+    <delete id="deleteEvent">
+        DELETE FROM outbox_event WHERE event_id = #{eventId}
+    </delete>
+</mapper>

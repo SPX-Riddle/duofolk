@@ -1,0 +1,580 @@
+.workspace {
+  display: grid;
+  width: 100%;
+  max-width: var(--page-max);
+  height: 100dvh;
+  margin-inline: auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  padding: 12px;
+  background: var(--page-bg);
+}
+
+.workspace-header {
+  display: none;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.workspace-body {
+  --rail-width: 72px;
+  grid-column: 1;
+  grid-row: 1;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: var(--rail-width) minmax(0, 1fr);
+  gap: var(--card-gap);
+}
+
+.main-nav {
+  padding: 18px 5px;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.workspace-content {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 0;
+  background: transparent;
+}
+
+/* Content pages (My Agents, settings) take the full height of the card column like the chat. */
+.workspace-content > :global(.page) {
+  flex: 1 1 auto;
+}
+
+.connection-state {
+  min-height: 28px;
+  padding: 6px 20px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  background: var(--surface);
+  font-size: 11px;
+}
+
+.connection-state.connected {
+  display: none;
+  color: var(--ink-secondary);
+}
+
+.connection-state button {
+  margin-left: 12px;
+  padding: 2px 7px;
+  font-size: 11px;
+}
+
+.mobile-bottom-nav {
+  display: none;
+}
+
+.rail-logo {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 44px;
+  margin: 0 auto 10px;
+}
+
+.rail-logo :global(.brand-mark) {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  color: var(--primary-contrast);
+  background: var(--ink);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.rail-spacer {
+  flex: 1;
+}
+
+.account-dock {
+  position: relative;
+}
+
+.account-trigger {
+  width: 52px;
+  min-height: 46px;
+  display: grid;
+  place-items: center;
+  padding: 6px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--muted);
+}
+
+.account-trigger:hover,
+.account-trigger[aria-expanded='true'] {
+  background: var(--hover);
+}
+
+.account-trigger > :global(.avatar) {
+  width: 34px;
+  height: 34px;
+}
+
+.account-trigger > svg {
+  display: none;
+}
+
+.account-trigger :global(.avatar) img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.account-panel {
+  position: static;
+  top: auto;
+  right: auto;
+  width: 300px;
+  padding: 6px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  text-align: left;
+}
+
+.account-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 4px;
+  padding: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.account-panel-head > :global(.avatar) {
+  width: 44px;
+  height: 44px;
+}
+
+.account-panel-head > span:not(:global(.avatar)) {
+  flex: 1;
+  min-width: 0;
+}
+
+.account-panel-head strong,
+.account-panel-head small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-panel-head strong {
+  font-size: 14px;
+}
+
+.account-panel-head small {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.account-panel-head .account-panel-id {
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.account-section {
+  padding: 10px 10px 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.account-choice {
+  width: 100%;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius-control);
+  color: var(--ink);
+  background: transparent;
+  text-align: left;
+}
+
+.account-choice:hover {
+  background: var(--hover);
+}
+
+.account-choice[aria-checked='true'] {
+  background: var(--selected);
+}
+
+.account-choice > :global(.avatar) {
+  width: 36px;
+  height: 36px;
+}
+
+.account-choice > span:not(:global(.avatar)) {
+  flex: 1;
+  min-width: 0;
+}
+
+.account-choice strong,
+.account-choice small {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.account-choice strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.account-choice small {
+  margin-top: 2px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-choice > svg {
+  width: 16px;
+  height: 16px;
+  color: var(--primary);
+}
+
+.account-pill {
+  padding: 1px 5px;
+  border-radius: 4px;
+  color: var(--accent-text);
+  background: var(--ai-bg);
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.account-agents {
+  /* Up to three Agents, then the list scrolls. */
+  max-height: 156px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.account-empty {
+  height: 104px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0 6px;
+  border: 1.5px dashed var(--line);
+  border-radius: 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.account-empty a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink);
+  background: var(--surface);
+}
+
+.account-empty svg {
+  width: 14px;
+  height: 14px;
+}
+
+.account-divider {
+  display: block;
+  height: 1px;
+  margin: 8px 4px;
+  background: var(--line);
+}
+
+.account-item {
+  width: 100%;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: var(--radius-control);
+  color: var(--ink);
+  background: transparent;
+  font-size: 14px;
+  text-align: left;
+  text-decoration: none;
+}
+
+.account-item:hover {
+  background: var(--hover);
+  text-decoration: none;
+}
+
+.account-item > svg {
+  width: 17px;
+  height: 17px;
+  color: var(--ink-secondary);
+}
+
+.account-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.account-value svg {
+  width: 14px;
+  height: 14px;
+}
+
+.account-danger {
+  color: var(--danger);
+}
+
+.account-danger:hover {
+  background: var(--danger-bg);
+}
+
+.account-danger > svg {
+  color: var(--danger);
+}
+
+.main-nav a,
+.mobile-bottom-nav a {
+  position: relative;
+}
+
+.main-nav a .nav-badge,
+.mobile-bottom-nav a .nav-badge {
+  position: absolute;
+  top: 4px;
+  left: calc(50% + 6px);
+  min-width: 17px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--primary);
+  color: var(--primary-contrast);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 17px;
+  text-align: center;
+}
+
+@media (min-width: 768px) {
+  .workspace-body > .app-rail {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 16px 8px;
+    background: var(--surface);
+  }
+
+  .workspace-body > .app-rail > a {
+    width: 100%;
+    min-height: 60px;
+    margin: 0;
+    padding: 8px 2px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    border-radius: 12px;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  .workspace-body > .app-rail > a.rail-logo {
+    width: 34px;
+    height: 34px;
+    min-height: 0;
+    margin-bottom: 18px;
+    padding: 0;
+  }
+
+  .workspace-body > .app-rail > a:not(.rail-logo) {
+    width: 56px;
+    min-height: 56px;
+    padding: 9px 0;
+    border-radius: var(--radius-control);
+    color: var(--ink-secondary);
+  }
+
+  .workspace-body > .app-rail > a svg {
+    width: 18px;
+    height: 18px;
+    stroke-width: 1.8;
+  }
+
+  .workspace-body > .app-rail > a .rail-label {
+    font-size: 11px;
+    line-height: 1.2;
+    white-space: nowrap;
+    letter-spacing: -0.1px;
+  }
+
+  .workspace-body > .app-rail > a:global(.active) {
+    color: var(--accent-text);
+    background: var(--selected);
+    font-weight: 600;
+  }
+
+  .workspace-body > .app-rail > a:not(.rail-logo):not(:global(.active)):hover {
+    background: var(--hover);
+  }
+}
+
+/* Wide screens (from a 16-inch MacBook Pro) give the rail one size step up. */
+@media (min-width: 1680px) {
+  .workspace-body {
+    --rail-width: 84px;
+  }
+
+  .workspace-body > .app-rail {
+    gap: 6px;
+    padding: 18px 8px;
+  }
+
+  .workspace-body > .app-rail > a.rail-logo,
+  .rail-logo :global(.brand-mark) {
+    width: 38px;
+    height: 38px;
+    font-size: 20px;
+  }
+
+  .workspace-body > .app-rail > a:not(.rail-logo) {
+    width: 66px;
+    min-height: 64px;
+    gap: 5px;
+  }
+
+  .workspace-body > .app-rail > a svg {
+    width: 21px;
+    height: 21px;
+  }
+
+  .workspace-body > .app-rail > a .rail-label {
+    font-size: 12px;
+  }
+
+  .account-trigger {
+    width: 60px;
+    min-height: 52px;
+  }
+
+  .account-trigger > :global(.avatar) {
+    width: 38px;
+    height: 38px;
+  }
+}
+
+@media (max-width: 767px) {
+  .workspace {
+    padding: 0;
+    grid-template-rows: 66px minmax(0, 1fr);
+  }
+
+  .workspace-header {
+    display: flex;
+    grid-row: 1;
+    padding: 0 16px;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface);
+  }
+
+  /* The bottom tab already leads to /chat; phones keep the header to the view switcher. */
+  .workspace-header :global(.brand) {
+    display: none;
+  }
+
+  .workspace:has(:global(.conversation-open)) {
+    grid-template-rows: 0 minmax(0, 1fr);
+  }
+
+  .workspace:has(:global(.conversation-open)) .workspace-header,
+  .workspace:has(:global(.contact-open)) .workspace-header {
+    display: none;
+  }
+
+  .workspace-body {
+    grid-row: 2;
+    height: auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 0;
+  }
+
+  .main-nav {
+    display: none;
+  }
+
+  .workspace-content {
+    grid-column: 1;
+    grid-row: 1;
+    height: 100%;
+    border-radius: 0;
+  }
+
+  .mobile-bottom-nav {
+    grid-column: 1;
+    grid-row: 2;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    padding: 8px 6px max(12px, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+  }
+
+  .mobile-bottom-nav a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 0;
+    border-radius: 10px;
+    color: var(--muted);
+    font-size: 10px;
+  }
+
+  .mobile-bottom-nav a:global(.active) {
+    color: var(--accent-text);
+    background: var(--selected);
+  }
+
+  .mobile-bottom-nav span {
+    font-size: 20px;
+  }
+
+  .workspace:has(:global(.conversation-open)) .mobile-bottom-nav,
+  .workspace:has(:global(.contact-open)) .mobile-bottom-nav {
+    display: none;
+  }
+}

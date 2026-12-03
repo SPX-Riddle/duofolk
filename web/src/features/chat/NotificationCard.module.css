@@ -1,0 +1,72 @@
+.notice-card {
+  margin-bottom: 12px;
+  padding: 16px 18px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(11, 27, 51, 0.03);
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease;
+}
+.notice-card:hover {
+  border-color: var(--line-strong);
+  box-shadow: 0 4px 14px rgba(11, 27, 51, 0.05);
+}
+.notice-card.warning {
+  border-left: 3px solid var(--warning);
+}
+.notice-card.restricted {
+  border-left: 3px solid var(--danger);
+}
+.notice-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.notice-icon {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.notice-icon svg {
+  width: 16px;
+  height: 16px;
+}
+.notice-card.warning .notice-icon {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+.notice-card.restricted .notice-icon {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.notice-head h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.notice-head time {
+  color: var(--muted);
+  font-size: 12px;
+  font-family: var(--font-meta);
+  white-space: nowrap;
+}
+.notice-body {
+  margin: 6px 0 0 42px;
+}
+@media (max-width: 767px) {
+  .notice-body {
+    margin: 10px 0 0;
+  }
+}

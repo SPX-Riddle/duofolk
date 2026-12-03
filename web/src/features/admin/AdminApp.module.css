@@ -1,0 +1,320 @@
+.admin-login {
+  position: relative;
+  width: 100%;
+  max-width: var(--page-max);
+  min-height: 100dvh;
+  margin-inline: auto;
+  display: grid;
+  place-items: center;
+  padding: 28px;
+  background: transparent;
+}
+:global(body):has(.admin-login) {
+  background: var(--page-glow-background);
+}
+.admin-login > header {
+  position: absolute;
+  top: 24px;
+  left: 28px;
+  right: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.admin-login > :global(.error) {
+  position: fixed;
+  top: 78px;
+  width: min(420px, calc(100vw - 32px));
+}
+.admin-login-card {
+  width: min(410px, 100%);
+  max-height: calc(100dvh - 96px);
+  overflow: auto;
+  padding: 36px;
+  border-radius: var(--radius-dialog);
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+}
+.admin-login-card h1 {
+  margin-bottom: 24px;
+  color: var(--ink);
+  font-size: 24px;
+  font-weight: 700;
+}
+.admin-login-card > button {
+  width: 100%;
+  min-height: 46px;
+}
+.admin-eyebrow {
+  display: block;
+  margin-bottom: 7px;
+  color: var(--accent-text);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.admin-shell {
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr);
+  gap: var(--card-gap);
+  width: 100%;
+  max-width: var(--page-max);
+  margin-inline: auto;
+  padding: 12px;
+  background: transparent;
+}
+.admin-nav,
+.admin-content {
+  min-height: 0;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.admin-nav {
+  display: flex;
+  flex-direction: column;
+  padding: 18px 12px 14px;
+}
+.admin-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 8px;
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.admin-brand :global(.brand-mark) {
+  width: 34px;
+  height: 34px;
+  color: var(--primary-contrast);
+  background: var(--ink);
+}
+.admin-nav > p {
+  padding: 5px 8px 18px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.admin-nav-links {
+  display: grid;
+  gap: 2px;
+}
+.admin-nav-links a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 9px 10px;
+  border-radius: var(--radius-control);
+  color: var(--ink-secondary);
+  font-size: 14px;
+  text-decoration: none;
+}
+.admin-nav-links a:hover {
+  background: var(--hover);
+  text-decoration: none;
+}
+.admin-nav-links a:global(.active) {
+  color: var(--accent-text);
+  background: var(--selected);
+  font-weight: 600;
+}
+.admin-nav-links svg {
+  width: 18px;
+  height: 18px;
+}
+.admin-nav-spacer {
+  flex: 1;
+}
+.admin-account {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 11px 8px 0;
+  border-top: 1px solid var(--line);
+}
+.admin-account > :global(.avatar) {
+  width: 34px;
+  height: 34px;
+}
+.admin-account > span:not(:global(.avatar)) {
+  min-width: 0;
+  flex: 1;
+}
+.admin-account strong,
+.admin-account small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.admin-account strong {
+  font-size: 13px;
+}
+.admin-account small {
+  margin-top: 1px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.admin-account button {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  color: var(--muted);
+  background: transparent;
+}
+.admin-account button:hover {
+  color: var(--danger);
+  background: var(--danger-bg);
+}
+.admin-account svg {
+  width: 17px;
+  height: 17px;
+}
+.admin-content {
+  min-width: 0;
+  overflow: auto;
+  padding: 24px 28px;
+}
+.admin-content h1 {
+  margin: 0 0 20px;
+  color: var(--ink);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+}
+.admin-content h2,
+.admin-content h3 {
+  color: var(--ink);
+}
+.admin-content textarea {
+  width: 100%;
+  min-height: 80px;
+  padding: 10px 12px;
+  border-color: transparent;
+  border-radius: var(--radius-input);
+  background: var(--field);
+}
+.admin-content form {
+  margin: 16px 0;
+}
+.admin-content form:not(.actions) {
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.admin-content form > button:not(:global(.danger)) {
+  color: var(--primary-contrast);
+  background: var(--primary);
+}
+.admin-content form > button:not(:global(.danger)):hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+.admin-content form.actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 0;
+}
+.admin-content form.actions input {
+  flex: 1;
+  min-width: 230px;
+  min-height: 38px;
+  padding: 8px 12px;
+  border-color: transparent;
+  border-radius: var(--radius-control);
+  background: var(--field);
+}
+.admin-content form.actions select,
+.admin-content form select {
+  min-height: 38px;
+  padding: 8px 32px 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background-color: var(--surface);
+}
+.admin-content form.actions button {
+  min-height: 38px;
+  padding: 8px 16px;
+  color: var(--primary-contrast);
+  background: var(--primary);
+}
+.admin-content pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 767px) {
+  .admin-login {
+    padding: 20px;
+  }
+  .admin-login > header {
+    top: 18px;
+    left: 20px;
+    right: 20px;
+  }
+  .admin-login-card {
+    padding: 28px 24px;
+  }
+  .admin-shell {
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    gap: 0;
+  }
+  .admin-nav {
+    flex: none;
+    padding: 10px 12px 8px;
+    border-radius: 0;
+    box-shadow: none;
+    border-bottom: 1px solid var(--line);
+  }
+  .admin-brand {
+    display: none;
+  }
+  .admin-nav > p,
+  .admin-nav-spacer {
+    display: none;
+  }
+  .admin-nav-links {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-right: 42px;
+  }
+  .admin-nav-links a {
+    flex: none;
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+  .admin-nav-links a svg {
+    display: none;
+  }
+  .admin-account {
+    position: absolute;
+    top: 7px;
+    right: 12px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .admin-account > :global(.avatar),
+  .admin-account > span {
+    display: none;
+  }
+  .admin-content {
+    flex: 1;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 20px 16px 30px;
+  }
+}

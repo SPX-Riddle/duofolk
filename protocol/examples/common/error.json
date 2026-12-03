@@ -1,0 +1,8 @@
+{
+  "code": 10006,
+  "message": "rate limited",
+  "retryAfterSeconds": 5,
+  "data": {
+    "retryAfterSeconds": 5
+  }
+}

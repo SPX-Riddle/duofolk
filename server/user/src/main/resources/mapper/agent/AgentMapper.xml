@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.user.agent.mapper.AgentMapper">
+    <sql id="columns">
+        id, owner_id, runtime_kind, runtime_version, status, status_version, cleanup_operation_id,
+        cleanup_status, ban_source, created_at, updated_at
+    </sql>
+    <select id="selectOwnerId" resultType="java.lang.Long">
+        SELECT owner_id FROM agent WHERE id = #{id}
+    </select>
+
+    <select id="lockById" resultType="com.duofolk.user.agent.entity.AgentDO">
+        SELECT <include refid="columns"/> FROM agent WHERE id = #{id} FOR UPDATE
+    </select>
+
+    <select id="lockOwnedById" resultType="com.duofolk.user.agent.entity.AgentDO">
+        SELECT <include refid="columns"/> FROM agent WHERE id = #{id} AND owner_id = #{ownerId} FOR UPDATE
+    </select>
+
+    <select id="lockByOwner" resultType="com.duofolk.user.agent.entity.AgentDO">
+        SELECT <include refid="columns"/> FROM agent WHERE owner_id = #{ownerId} ORDER BY id FOR UPDATE
+    </select>
+
+    <!-- Each Agent's new version and cleanup operation; every one of them is locked by the caller. -->
+    <update id="deactivateAll">
+        UPDATE agent SET status = 'deactivated',
+            status_version = CASE id
+            <foreach collection="agents" item="a">WHEN #{a.id} THEN #{a.version} </foreach>
+            END,
+            cleanup_operation_id = CASE id
+            <foreach collection="agents" item="a">WHEN #{a.id} THEN #{a.operationId} </foreach>
+            END,
+            cleanup_status = 'pending', updated_at = UTC_TIMESTAMP(3)
+        WHERE id IN
+        <foreach collection="agents" item="a" open="(" separator="," close=")">#{a.id}</foreach>
+    </update>
+
+    <update id="updateStatus">
+        UPDATE agent SET status = #{status}, status_version = status_version + 1, ban_source = #{source},
+            updated_at = UTC_TIMESTAMP(3) WHERE id = #{id}
+    </update>
+
+    <update id="updateStatuses">
+        UPDATE agent SET status = #{status}, status_version = status_version + 1, ban_source = #{source},
+            updated_at = UTC_TIMESTAMP(3) WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </update>
+
+    <update id="updateBanSource">
+        UPDATE agent SET ban_source = #{source} WHERE id = #{id}
+    </update>
+
+    <select id="selectStatusVersion" resultType="long">
+        SELECT status_version FROM agent WHERE id = #{id}
+    </select>
+
+    <insert id="insertAgent">
+        INSERT INTO agent(id, owner_id, runtime_kind, runtime_version, created_at, updated_at)
+        VALUES (#{id}, #{ownerId}, #{runtimeKind}, '', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))
+    </insert>
+
+    <select id="countActiveByOwner" resultType="long">
+        SELECT COUNT(*) FROM agent WHERE owner_id = #{ownerId} AND status &lt;&gt; 'deactivated'
+    </select>
+
+    <select id="listIdsByOwner" resultType="java.lang.Long">
+        SELECT id FROM agent WHERE owner_id = #{ownerId} ORDER BY id
+    </select>
+
+    <!-- The owner is already locked; its Agents' user rows are locked after it, in ID order. -->
+    <select id="lockPeersOfOwner" resultType="com.duofolk.user.agent.entity.AgentPeerRow">
+        SELECT u.id, a.status AS agent_status, u.status_version, u.relation_version
+        FROM agent a JOIN `user` u ON u.id = a.id
+        WHERE a.owner_id = #{ownerId} ORDER BY u.id FOR UPDATE OF u
+    </select>
+
+    <select id="viewsByOwner" resultType="com.duofolk.user.agent.entity.AgentViewRow">
+        SELECT a.id, u.nickname, a.runtime_kind, a.status, a.cleanup_status,
+            (a.status = 'active' AND h.status = 'active' AND c.agent_id IS NOT NULL) AS credential_valid
+        FROM agent a JOIN `user` u ON u.id = a.id JOIN `user` h ON h.id = a.owner_id
+        LEFT JOIN agent_credential c ON c.agent_id = a.id
+        WHERE a.owner_id = #{ownerId} ORDER BY a.id
+    </select>
+
+    <select id="viewById" resultType="com.duofolk.user.agent.entity.AgentViewRow">
+        SELECT a.id, u.nickname, a.runtime_kind, a.status, a.cleanup_status,
+            (a.status = 'active' AND h.status = 'active' AND c.agent_id IS NOT NULL) AS credential_valid
+        FROM agent a JOIN `user` u ON u.id = a.id JOIN `user` h ON h.id = a.owner_id
+        LEFT JOIN agent_credential c ON c.agent_id = a.id
+        WHERE a.id = #{id}
+    </select>
+
+    <select id="summaries" resultType="com.duofolk.user.agent.entity.AgentSummaryRow">
+        SELECT a.id, a.owner_id, a.status, a.runtime_kind, u.nickname, a.status_version,
+            u.profile_version
+        FROM agent a JOIN `user` u ON u.id = a.id WHERE a.id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY a.id
+    </select>
+
+    <select id="summaryVersions" resultType="com.duofolk.user.agent.entity.AgentSummaryRow">
+        SELECT a.id, a.status_version, u.profile_version FROM agent a JOIN `user` u ON u.id = a.id
+        WHERE a.id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <update id="restore">
+        UPDATE agent SET status = 'active', status_version = #{version}, runtime_kind = #{runtimeKind},
+            runtime_version = '', cleanup_status = 'none', cleanup_operation_id = NULL, ban_source = NULL,
+            updated_at = UTC_TIMESTAMP(3) WHERE id = #{id}
+    </update>
+
+    <!-- Administration locks matching Agents in id order before changing owner-visible state. -->
+    <select id="lockActiveByOwner" resultType="com.duofolk.user.agent.entity.AgentDO">
+        SELECT <include refid="columns"/> FROM agent WHERE owner_id = #{ownerId} AND status = 'active'
+        ORDER BY id FOR UPDATE
+    </select>
+
+    <select id="lockBannedOwnerSourcedByOwner" resultType="com.duofolk.user.agent.entity.AgentDO">
+        SELECT <include refid="columns"/> FROM agent
+        WHERE owner_id = #{ownerId} AND status = 'banned' AND ban_source = 'owner'
+        ORDER BY id FOR UPDATE
+    </select>
+
+    <select id="countOwnerRelationship" resultType="long">
+        SELECT COUNT(*) FROM agent
+        WHERE (id = #{a} AND owner_id = #{b}) OR (id = #{b} AND owner_id = #{a})
+    </select>
+</mapper>

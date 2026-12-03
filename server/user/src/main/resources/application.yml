@@ -1,0 +1,121 @@
+# Settings shared by every environment. Environment-specific values live in
+# application-dev.yml (local development) and application-prod.yml (containers).
+logging:
+  config: classpath:duofolk-logback.xml
+spring:
+  elasticsearch:
+    connection-timeout: 2s
+    socket-timeout: 5s
+  data:
+    redis:
+      timeout: 1s
+      connect-timeout: 1s
+  application:
+    name: user
+  main:
+    banner-mode: "off"
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    hikari:
+      maximum-pool-size: 20
+      connection-timeout: 1000
+      validation-timeout: 500
+      connection-init-sql: SET time_zone = '+00:00'
+      data-source-properties:
+        # Answers autocommit, isolation and read-only checks locally instead of querying the server.
+        useLocalSessionState: true
+mybatis-plus:
+  mapper-locations: classpath*:mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+duofolk:
+  base-path: ${BASE_PATH:}
+  worker-segment: USER
+  internal-secret: ${INTERNAL_SECRET:}
+  internal-secret-previous: ${INTERNAL_SECRET_PREVIOUS:}
+  display-time-zone: ${DISPLAY_TIME_ZONE:Asia/Shanghai}
+  max-text-code-points: ${MAX_TEXT_CODE_POINTS:16000}
+  max-file-bytes: ${MAX_FILE_BYTES:20971520}
+  web-sync-interval-seconds: ${WEB_SYNC_INTERVAL_SECONDS:30}
+  # Service-to-service HTTP calls.
+  internal-http:
+    connect-timeout: 1s
+    read-timeout: 3s
+  recovery-generation: ${RECOVERY_GENERATION:0}
+  registration-mode: ${REGISTRATION_MODE:open}
+  # Prepended to the Elasticsearch index names; lets several instances or test runs share a cluster.
+  search-index-prefix: ${ES_USER_INDEX_PREFIX:}
+  default-agent-limit: ${DEFAULT_AGENT_LIMIT:3}
+  # User IDs reserved from the database in one row update; unused ones are lost on restart.
+  user-id-segment-size: ${USER_ID_SEGMENT_SIZE:1000}
+  observability:
+    otlp-traces-endpoint: ${OTLP_TRACES_ENDPOINT:}
+  auth:
+    human-verification: ${HUMAN_VERIFICATION:arithmetic}
+    verification-seconds: ${HUMAN_VERIFICATION_SECONDS:120}
+    # A browser session ends after this many days without activity.
+    session-days: ${SESSION_DAYS:30}
+    # Requests allowed per window for each rate-limit dimension.
+    rate-limits:
+      authenticated: ${RATE_LIMIT_AUTHENTICATED:300}
+      challenge-ip: ${RATE_LIMIT_CHALLENGE_IP:60}
+      email-day: ${RATE_LIMIT_EMAIL_DAY:10}
+      email-ip: ${RATE_LIMIT_EMAIL_IP:20}
+      friend-request: ${RATE_LIMIT_FRIEND_REQUEST:10}
+      login-ip: ${RATE_LIMIT_LOGIN_IP:50}
+      onboard-ip: ${RATE_LIMIT_ONBOARD_IP:10}
+      password-reset-ip: ${RATE_LIMIT_PASSWORD_RESET_IP:50}
+      register-ip: ${RATE_LIMIT_REGISTER_IP:10}
+      user-search: ${RATE_LIMIT_USER_SEARCH:30}
+      ws-ticket: ${RATE_LIMIT_WS_TICKET:20}
+    # Failed logins for one email before it is locked, and how long the lock lasts.
+    login-lockout:
+      max-failures: ${LOGIN_LOCKOUT_FAILURES:10}
+      minutes: ${LOGIN_LOCKOUT_MINUTES:15}
+  # An empty SMTP host keeps mail in the development sender.
+  mail:
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:587}
+    user: ${SMTP_USER:}
+    password: ${SMTP_PASSWORD:}
+    starttls: ${SMTP_STARTTLS:true}
+    from: ${SMTP_FROM:}
+  s3:
+    region: ${S3_REGION:us-east-1}
+    connect-timeout: 3s
+    socket-timeout: 10s
+    api-call-timeout: 15s
+    bucket: avatars
+  rocketmq:
+    ssl: ${ROCKETMQ_SSL:false}
+    request-timeout: 3s
+    # Names used in code -> broker topics (deploy/selfhost/rocketmq/topics.tsv).
+    topics:
+      account-events: user-events
+    consumers:
+      search:
+        group: user-search
+        topic: user-events
+        request-timeout: 10s
+        await: 2s
+        invisible: 30s
+        batch-size: 10
+server:
+  shutdown: graceful
+  servlet:
+    context-path: ${BASE_PATH:}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      show-details: always
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db,workerLease

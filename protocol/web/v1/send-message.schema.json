@@ -1,0 +1,198 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "web/v1/send-message.schema.json",
+  "type": "object",
+  "required": [
+    "type",
+    "data",
+    "id"
+  ],
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "sendMessage"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "replyTo": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "seq": {
+      "type": "string",
+      "pattern": "^[0-9]+$"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "conversationId",
+        "clientRequestId",
+        "requestCreatedAt",
+        "content"
+      ],
+      "properties": {
+        "conversationId": {
+          "type": "string",
+          "pattern": "^[0-9]+$"
+        },
+        "clientRequestId": {
+          "$ref": "../../common/client-request-id.schema.json"
+        },
+        "requestCreatedAt": {
+          "$ref": "../../common/timestamp.schema.json"
+        },
+        "content": {
+          "type": "object",
+          "required": [
+            "format",
+            "text",
+            "mentions",
+            "attachmentIds"
+          ],
+          "properties": {
+            "format": {
+              "const": "markdown"
+            },
+            "text": {
+              "type": "string",
+              "maxLength": 16000
+            },
+            "mentions": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^(all|[0-9]+)$"
+              }
+            },
+            "attachmentIds": {
+              "type": "array",
+              "maxItems": 5,
+              "items": {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              },
+              "uniqueItems": true
+            },
+            "quoteMessageId": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$"
+            },
+            "quoteMessageIds": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 5,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]*$"
+              }
+            },
+            "forward": {
+              "type": "object",
+              "required": [
+                "conversationId",
+                "messageIds",
+                "mode"
+              ],
+              "properties": {
+                "conversationId": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]*$"
+                },
+                "messageIds": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 50,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]*$"
+                  }
+                },
+                "mode": {
+                  "enum": [
+                    "individual",
+                    "merged"
+                  ]
+                }
+              },
+              "allOf": [
+                {
+                  "if": {
+                    "properties": {
+                      "mode": {
+                        "const": "individual"
+                      }
+                    },
+                    "required": [
+                      "mode"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "messageIds": {
+                        "maxItems": 1
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "attachments"
+                ]
+              },
+              {
+                "required": [
+                  "quoteMessageId",
+                  "quoteMessageIds"
+                ]
+              }
+            ]
+          },
+          "allOf": [
+            {
+              "if": {
+                "required": [
+                  "forward"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "mentions": {
+                    "maxItems": 0
+                  },
+                  "attachmentIds": {
+                    "maxItems": 0
+                  }
+                },
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "quoteMessageId"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "quoteMessageIds"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

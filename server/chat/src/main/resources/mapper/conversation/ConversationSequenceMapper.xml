@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.chat.conversation.mapper.ConversationSequenceMapper">
+    <!-- MAX(seq) reads one end of uq_message_sequence per conversation, last_seq the primary key. -->
+    <select id="highestUsed"
+            resultType="com.duofolk.chat.conversation.mapper.ConversationSequenceMapper$UsedSequence">
+        SELECT conversation_id AS conversationId, MAX(seq) AS highest FROM (
+            SELECT conversation_id, MAX(seq) AS seq FROM message
+            WHERE conversation_id IN
+            <foreach collection="conversationIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+            GROUP BY conversation_id
+            UNION ALL
+            SELECT id, last_seq FROM conversation
+            WHERE id IN <foreach collection="conversationIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ) used
+        GROUP BY conversation_id
+    </select>
+</mapper>

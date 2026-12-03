@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.user.account.mapper.HumanAccountMapper">
+    <select id="countByEmail" resultType="long">
+        SELECT COUNT(*) FROM human_account WHERE email = #{email}
+    </select>
+
+    <select id="selectEmail" resultType="java.lang.String">
+        SELECT email FROM human_account WHERE id = #{id}
+    </select>
+
+    <insert id="insertAccount">
+        INSERT INTO human_account(id, email, password_hash, created_at, updated_at)
+        VALUES (#{id}, #{email}, #{passwordHash}, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))
+    </insert>
+
+    <update id="updatePassword">
+        UPDATE human_account SET password_hash = #{hash}, updated_at = UTC_TIMESTAMP(3) WHERE id = #{id}
+    </update>
+
+    <update id="bumpAuthVersion">
+        UPDATE human_account SET auth_version = #{version}, updated_at = UTC_TIMESTAMP(3) WHERE id = #{id}
+    </update>
+
+    <update id="deactivate">
+        UPDATE human_account SET email = NULL, password_hash = NULL, updated_at = UTC_TIMESTAMP(3)
+        WHERE id = #{id}
+    </update>
+
+    <select id="selectAuthVersion" resultType="long">
+        SELECT auth_version FROM human_account WHERE id = #{id}
+    </select>
+
+    <select id="selectAuthVersionPlusOne" resultType="long">
+        SELECT auth_version + 1 FROM human_account WHERE id = #{id}
+    </select>
+</mapper>

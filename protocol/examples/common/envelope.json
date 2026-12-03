@@ -1,0 +1,7 @@
+{
+  "type": "ping",
+  "id": "ping-1",
+  "replyTo": null,
+  "seq": "1024",
+  "data": {}
+}

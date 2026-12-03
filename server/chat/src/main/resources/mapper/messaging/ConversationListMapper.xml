@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.chat.messaging.mapper.ConversationListMapper">
+    <sql id="summaryColumns">
+        c.id AS id, c.kind AS kind, c.first_user_id AS firstUserId, c.second_user_id AS secondUserId,
+            c.last_seq AS lastSeq, c.updated_at AS updatedAt, c.last_mention_all_seq AS lastMentionAllSeq,
+            m.read_seq AS readSeq, m.hidden_at_seq AS hiddenAtSeq, m.visible_from_seq AS visibleFromSeq,
+            m.last_mention_seq AS lastMentionSeq
+    </sql>
+
+    <!-- Newest activity first; a hidden conversation returns once a message arrives after it was hidden. -->
+    <select id="listForUser" resultType="map">
+        SELECT <include refid="summaryColumns"/>
+        FROM conversation_member m JOIN conversation c ON c.id = m.conversation_id
+        WHERE m.user_id = #{userId}
+          <if test="conversationId != null">AND c.id = #{conversationId}</if>
+          <if test="skipHidden">AND (m.hidden_at_seq IS NULL OR m.hidden_at_seq &lt; c.last_seq)</if>
+          AND (c.updated_at &lt; #{beforeTime} OR (c.updated_at = #{beforeTime} AND c.id &lt; #{beforeId}))
+        ORDER BY c.updated_at DESC, c.id DESC LIMIT #{limit}
+    </select>
+
+    <select id="listForMembers" resultType="map">
+        SELECT m.user_id AS userId, <include refid="summaryColumns"/>
+        FROM conversation_member m JOIN conversation c ON c.id = m.conversation_id
+        WHERE m.conversation_id = #{conversationId} AND m.user_id IN
+        <foreach collection="userIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <select id="listForUserIn" resultType="map">
+        SELECT <include refid="summaryColumns"/>
+        FROM conversation_member m JOIN conversation c ON c.id = m.conversation_id
+        WHERE m.user_id = #{userId} AND m.conversation_id IN
+        <foreach collection="conversationIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <!--
+        Each member's newest visible message: one backward step on (conversation_id, seq) per conversation. A scalar
+        subquery finds it; as a LATERAL derived table MySQL 8.4 sorted every message of the conversation instead (on
+        the test host about 5000 rows with their content per call, spilling to temporary files). Ordering by the whole
+        key, the correlated conversation_id included, is what lets MySQL read it backwards instead of sorting; the
+        hint keeps it on that key where the table statistics are off, as right after a bulk insert.
+    -->
+    <select id="listLatest" resultType="com.duofolk.chat.messaging.entity.LatestMessageDO">
+        SELECT cm.user_id AS viewer_id, x.conversation_id, x.id, x.seq, x.kind, x.sender_id, x.sender_type,
+            x.content, x.status, x.sent_at
+        FROM conversation_member cm
+        JOIN message x ON x.conversation_id = cm.conversation_id AND x.id = (
+            SELECT m.id FROM message m FORCE INDEX (uq_message_sequence)
+            WHERE m.conversation_id = cm.conversation_id AND m.seq &gt;= cm.visible_from_seq
+              AND m.sent_at &gt; #{cutoff}
+              AND NOT EXISTS(SELECT 1 FROM message_deletion d
+                  WHERE d.conversation_id = m.conversation_id AND d.user_id = cm.user_id AND d.message_id = m.id)
+            ORDER BY m.conversation_id DESC, m.seq DESC LIMIT 1)
+        WHERE cm.user_id IN <foreach collection="userIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+          AND cm.conversation_id IN
+          <foreach collection="conversationIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <!-- Reads at most cap rows after each read position, forward on (conversation_id, seq), as listLatest does. -->
+    <select id="listUnread" resultType="map">
+        SELECT cm.conversation_id AS conversationId, cm.user_id AS userId, cm.read_seq AS readSeq,
+            (SELECT COUNT(*) FROM (
+                SELECT 1 FROM message m FORCE INDEX (uq_message_sequence)
+                WHERE m.conversation_id = cm.conversation_id
+                  AND m.seq &gt; cm.read_seq AND m.seq &gt;= cm.visible_from_seq
+                  AND m.sent_at &gt; #{cutoff} AND m.status = 'normal'
+                  AND ((m.kind = 'user' AND m.sender_id &lt;&gt; cm.user_id) OR (c.kind = 'system' AND m.kind = 'system'))
+                  AND NOT EXISTS(SELECT 1 FROM message_deletion d
+                      WHERE d.conversation_id = m.conversation_id AND d.user_id = cm.user_id AND d.message_id = m.id)
+                ORDER BY m.conversation_id, m.seq LIMIT #{cap}
+            ) counted) AS unread
+        FROM conversation_member cm
+        JOIN conversation c ON c.id = cm.conversation_id
+        WHERE cm.user_id IN <foreach collection="userIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+          AND cm.conversation_id IN
+          <foreach collection="conversationIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <select id="listGroups" resultType="map">
+        SELECT g.conversation_id AS id, g.name AS name, g.status AS status,
+            (SELECT COUNT(*) FROM conversation_member x WHERE x.conversation_id = g.conversation_id) AS members
+        FROM chat_group g WHERE g.conversation_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+</mapper>

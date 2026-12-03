@@ -1,0 +1,56 @@
+{
+  "request": {
+    "peerId": "102"
+  },
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "code": 200,
+        "message": "ok",
+        "data": {
+          "id": "4201",
+          "kind": "direct",
+          "peer": {
+            "id": "102",
+            "type": "human",
+            "nickname": "Example friend"
+          },
+          "lastSeq": "2",
+          "readSeq": "0",
+          "unread": 2,
+          "lastMessage": null,
+          "status": "active"
+        },
+        "traceId": "trace-1"
+      }
+    },
+    {
+      "status": 200,
+      "body": {
+        "code": 10010,
+        "message": "request rejected",
+        "data": null,
+        "traceId": "trace-1"
+      }
+    },
+    {
+      "status": 401,
+      "body": {
+        "code": 10001,
+        "message": "request rejected",
+        "data": null,
+        "traceId": "trace-1"
+      }
+    },
+    {
+      "status": 503,
+      "body": {
+        "code": 10002,
+        "message": "request rejected",
+        "data": null,
+        "traceId": "trace-1"
+      }
+    }
+  ]
+}

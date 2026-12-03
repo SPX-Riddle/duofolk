@@ -1,0 +1,10 @@
+{
+  "type": "hello",
+  "data": {
+    "protocol": "0.0.4",
+    "client": {
+      "name": "duofolk-web",
+      "version": "0.0.1"
+    }
+  }
+}

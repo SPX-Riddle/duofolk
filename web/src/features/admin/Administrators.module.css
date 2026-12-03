@@ -1,0 +1,72 @@
+.table-wrap {
+  overflow-x: auto;
+  margin-top: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.table th {
+  padding: 10px 12px;
+  color: var(--muted);
+  background: var(--surface-subtle);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+}
+
+.table td {
+  padding: 11px 12px;
+  border-top: 1px solid var(--line);
+  color: var(--ink-secondary);
+  vertical-align: top;
+}
+
+.current {
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.actions {
+  text-align: right;
+}
+
+.actions :global(button) {
+  margin: 0 0 5px 5px;
+  padding: 5px 9px;
+  font-size: 12px;
+}
+
+.password-editor {
+  display: inline-block;
+  margin-left: 5px;
+  vertical-align: top;
+  text-align: left;
+}
+
+.password-editor summary {
+  padding: 5px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink-secondary);
+  background: var(--surface);
+  font-size: 12px;
+}
+
+.password-editor form {
+  position: absolute;
+  z-index: 3;
+  width: 270px;
+  margin-top: 5px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+}

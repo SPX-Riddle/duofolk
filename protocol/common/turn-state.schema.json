@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "common/turn-state.schema.json",
+  "type": "object",
+  "required": [
+    "conversationId",
+    "turnId",
+    "agentId",
+    "triggerMessageId",
+    "state",
+    "stateVersion"
+  ],
+  "properties": {
+    "conversationId": {
+      "type": "string",
+      "pattern": "^[0-9]+$"
+    },
+    "turnId": {
+      "type": "string",
+      "pattern": "^[0-9]+$"
+    },
+    "agentId": {
+      "type": "string",
+      "pattern": "^[0-9]+$"
+    },
+    "triggerMessageId": {
+      "type": "string",
+      "pattern": "^[0-9]+$"
+    },
+    "state": {
+      "enum": [
+        "queued",
+        "processing",
+        "replied",
+        "noReply",
+        "cancelled",
+        "failed",
+        "undelivered",
+        "skipped"
+      ]
+    },
+    "stateVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "error": {
+      "$ref": "error.schema.json"
+    }
+  },
+  "not": {
+    "anyOf": [
+      {
+        "required": [
+          "thinking"
+        ]
+      },
+      {
+        "required": [
+          "model"
+        ]
+      }
+    ]
+  }
+}

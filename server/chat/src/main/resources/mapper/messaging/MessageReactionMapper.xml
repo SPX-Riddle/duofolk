@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.chat.messaging.mapper.MessageReactionMapper">
+    <insert id="insertIgnore">
+        INSERT IGNORE INTO message_reaction(conversation_id, message_id, user_id, emoji)
+        VALUES (#{conversationId}, #{messageId}, #{userId}, #{emoji})
+    </insert>
+
+    <delete id="deleteReaction">
+        DELETE FROM message_reaction
+        WHERE conversation_id = #{conversationId} AND message_id = #{messageId}
+          AND user_id = #{userId} AND emoji = #{emoji}
+    </delete>
+
+    <sql id="reactable">
+        JOIN conversation c ON c.id = m.conversation_id
+        JOIN conversation_member cm ON cm.conversation_id = m.conversation_id AND cm.user_id = #{userId}
+        LEFT JOIN chat_group g ON g.conversation_id = m.conversation_id
+        WHERE m.conversation_id = #{conversationId} AND m.id = #{messageId}
+          AND m.kind = 'user' AND m.status = 'normal' AND m.seq &gt;= cm.visible_from_seq AND m.sent_at &gt; #{cutoff}
+          AND NOT EXISTS(SELECT 1 FROM message_deletion d
+              WHERE d.conversation_id = m.conversation_id AND d.user_id = cm.user_id AND d.message_id = m.id)
+          AND ((c.kind = 'direct' AND c.relationship_active) OR (c.kind = 'group' AND g.status = 'active'))
+    </sql>
+
+    <!-- A reaction to a message the member sees, in a direct conversation of friends or an active group. -->
+    <insert id="insertIfAllowed">
+        INSERT IGNORE INTO message_reaction(conversation_id, message_id, user_id, emoji)
+        SELECT m.conversation_id, m.id, cm.user_id, #{emoji} FROM message m
+        <include refid="reactable"/>
+    </insert>
+
+    <delete id="deleteIfAllowed">
+        DELETE r FROM message_reaction r
+        JOIN message m ON m.conversation_id = r.conversation_id AND m.id = r.message_id
+        <include refid="reactable"/>
+          AND r.user_id = #{userId} AND r.emoji = #{emoji}
+    </delete>
+
+    <!-- Only after a reaction changed nothing: whether it may react at all, and why not. -->
+    <select id="selectReactionCheck" resultType="map">
+        SELECT c.kind AS kind, c.relationship_active AS relationshipActive, g.status AS groupStatus,
+            (SELECT COUNT(*) FROM message m
+                JOIN conversation_member cm ON cm.conversation_id = m.conversation_id AND cm.user_id = #{userId}
+                WHERE m.conversation_id = c.id AND m.id = #{messageId}
+                  AND m.kind = 'user' AND m.status = 'normal' AND m.seq &gt;= cm.visible_from_seq
+                  AND m.sent_at &gt; #{cutoff}
+                  AND NOT EXISTS(SELECT 1 FROM message_deletion d
+                      WHERE d.conversation_id = m.conversation_id AND d.user_id = cm.user_id AND d.message_id = m.id))
+                AS reactable
+        FROM conversation c LEFT JOIN chat_group g ON g.conversation_id = c.id
+        WHERE c.id = #{conversationId}
+    </select>
+
+    <select id="listByMessage" resultType="com.duofolk.chat.messaging.entity.MessageReactionDO">
+        SELECT conversation_id, message_id, user_id, emoji FROM message_reaction
+        WHERE conversation_id = #{conversationId} AND message_id = #{messageId}
+        ORDER BY emoji, user_id
+    </select>
+
+</mapper>

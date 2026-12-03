@@ -1,0 +1,117 @@
+/*
+ * Every image in a message is the same square thumbnail, cropped to fill it; clicking opens the
+ * original. The fixed size also keeps the timeline from jumping when images load.
+ */
+.image-attachment {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 200px;
+  height: 200px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--field);
+  cursor: zoom-in;
+}
+.image-attachment img {
+  display: block;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  object-fit: cover;
+}
+/* Name and size stay out of the way: shown on hover or keyboard focus, and in the enlarged view. */
+.image-caption {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  overflow: hidden;
+  padding: 12px 8px 4px;
+  background: linear-gradient(transparent, #0000008c);
+  color: #fff;
+  font-size: 11px;
+  line-height: 1.4;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.image-attachment:hover .image-caption,
+.image-attachment:focus-visible .image-caption {
+  opacity: 1;
+}
+/* Enlarged image: dark backdrop, image fitted to the window, download and close on top. */
+.image-lightbox-overlay {
+  background: rgba(17, 20, 23, 0.82);
+}
+.image-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 101;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 56px 24px 24px;
+  outline: none;
+  cursor: zoom-out;
+}
+.image-lightbox > header {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 52px;
+  padding: 0 16px 0 24px;
+  color: #fff;
+  cursor: default;
+}
+.image-lightbox h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.image-lightbox-button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: #ffffff1f;
+  color: #fff;
+}
+.image-lightbox-button:hover:not(:disabled) {
+  background: #ffffff38;
+}
+.image-lightbox-button svg {
+  width: 18px;
+  height: 18px;
+}
+.image-lightbox-button[data-tooltip]::after {
+  top: calc(100% + 6px);
+}
+.image-lightbox > img {
+  max-width: min(100%, 1200px);
+  max-height: 100%;
+  border-radius: 4px;
+  object-fit: contain;
+  box-shadow: 0 10px 40px #0006;
+}

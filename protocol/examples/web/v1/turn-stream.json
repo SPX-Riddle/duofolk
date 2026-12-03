@@ -1,0 +1,13 @@
+{
+  "type": "turnStream",
+  "data": {
+    "conversationId": "4201",
+    "turnId": "7001",
+    "kind": "reply",
+    "streamSeq": "1",
+    "operation": "append",
+    "text": "Working",
+    "agentId": "1842",
+    "triggerMessageId": "5001"
+  }
+}

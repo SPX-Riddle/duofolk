@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.chat.delivery.mapper.TurnMemberFenceMapper">
+    <!-- Whether either membership (the sender's is optional) was removed at or after this message. -->
+    <select id="countFenced" resultType="long">
+        SELECT COUNT(*) FROM turn_member_fence
+        WHERE conversation_id = #{conversationId} AND through_seq &gt;= #{seq}
+          AND ((user_id = #{userId} AND membership_id = #{membershipId})
+            <if test="senderId != null">
+                OR (user_id = #{senderId} AND membership_id = #{senderMembershipId})
+            </if>)
+    </select>
+
+    <!-- A removed membership never runs or triggers turns up to the removal point. -->
+    <insert id="raise">
+        INSERT INTO turn_member_fence(conversation_id, user_id, membership_id, through_seq)
+        VALUES (#{conversationId}, #{userId}, #{membershipId}, #{throughSeq})
+        ON DUPLICATE KEY UPDATE through_seq = GREATEST(through_seq, VALUES(through_seq))
+    </insert>
+</mapper>

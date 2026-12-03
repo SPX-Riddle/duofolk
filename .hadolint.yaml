@@ -1,0 +1,4 @@
+# hadolint configuration for every Dockerfile in the repository.
+ignored:
+  # web/Dockerfile copies from the "keys" build context passed with --build-context, not from a stage.
+  - DL3022

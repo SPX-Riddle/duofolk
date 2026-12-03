@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.chat.messaging.mapper.MessageIndexTaskMapper">
+    <insert id="upsert">
+        INSERT INTO message_index_task(conversation_id, message_id, version, sent_at, operation, next_attempt_at)
+        VALUES (#{conversationId}, #{messageId}, #{version}, #{sentAt}, #{operation}, UTC_TIMESTAMP(3))
+        ON DUPLICATE KEY UPDATE
+            operation = IF(VALUES(version) &gt;= version, VALUES(operation), operation),
+            version = GREATEST(version, VALUES(version)), state = 'pending',
+            next_attempt_at = UTC_TIMESTAMP(3)
+    </insert>
+
+    <insert id="upsertAll">
+        INSERT INTO message_index_task(conversation_id, message_id, version, sent_at, operation, next_attempt_at)
+        VALUES
+        <foreach collection="rows" item="r" separator=",">
+            (#{conversationId}, #{r.id}, #{r.messageVersion}, #{r.sentAt}, #{operation}, UTC_TIMESTAMP(3))
+        </foreach>
+        ON DUPLICATE KEY UPDATE
+            operation = IF(VALUES(version) &gt;= version, VALUES(operation), operation),
+            version = GREATEST(version, VALUES(version)), state = 'pending',
+            next_attempt_at = UTC_TIMESTAMP(3)
+    </insert>
+
+    <!-- The search rebuild's page. A row changed since it was read has a newer task version already, and
+         GREATEST keeps it, so the page needs no lock. -->
+    <insert id="upsertPage">
+        INSERT INTO message_index_task(conversation_id, message_id, version, sent_at, operation, next_attempt_at)
+        VALUES
+        <foreach collection="rows" item="r" separator=",">
+            (#{r.conversationId}, #{r.id}, #{r.messageVersion}, #{r.sentAt}, 'upsert', UTC_TIMESTAMP(3))
+        </foreach>
+        ON DUPLICATE KEY UPDATE
+            operation = IF(VALUES(version) &gt;= version, VALUES(operation), operation),
+            version = GREATEST(version, VALUES(version)), state = 'pending',
+            next_attempt_at = UTC_TIMESTAMP(3)
+    </insert>
+
+    <select id="listPending" resultType="com.duofolk.chat.messaging.entity.MessageIndexTaskDO">
+        SELECT conversation_id, message_id, version, sent_at, operation, state, attempts, next_attempt_at
+        FROM message_index_task WHERE state = 'pending' ORDER BY next_attempt_at LIMIT #{limit}
+    </select>
+
+    <select id="listDue" resultType="com.duofolk.chat.messaging.entity.MessageIndexTaskDO">
+        SELECT conversation_id, message_id, version, sent_at, operation, state, attempts, next_attempt_at
+        FROM message_index_task WHERE state = 'pending' AND next_attempt_at &lt;= UTC_TIMESTAMP(3)
+        ORDER BY next_attempt_at LIMIT #{limit}
+    </select>
+
+    <select id="countPending" resultType="long">
+        SELECT COUNT(*) FROM message_index_task WHERE state = 'pending'
+    </select>
+
+    <select id="countPendingBetween" resultType="long">
+        SELECT COUNT(*) FROM message_index_task WHERE sent_at &gt;= #{from} AND sent_at &lt; #{to} AND state = 'pending'
+    </select>
+
+    <!-- The search watermark checks: range scans of ix_index_pending from a recent next_attempt_at. -->
+    <select id="existsCompletedAfter" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM message_index_task
+            WHERE state = 'completed' AND next_attempt_at &gt; #{after} AND sent_at &gt;= #{from} AND sent_at &lt; #{to})
+    </select>
+
+    <select id="listCompletedFrom" resultType="com.duofolk.chat.messaging.entity.MessageIndexTaskDO">
+        SELECT conversation_id, message_id, version, sent_at, operation, state, attempts, next_attempt_at
+        FROM message_index_task
+        WHERE state = 'completed' AND next_attempt_at &gt;= #{since} AND sent_at &gt;= #{from} AND sent_at &lt; #{to}
+        ORDER BY next_attempt_at LIMIT #{limit}
+    </select>
+
+    <update id="requeue">
+        UPDATE message_index_task SET state = 'pending', next_attempt_at = UTC_TIMESTAMP(3)
+        WHERE state = 'completed' AND (conversation_id, message_id) IN
+        <foreach collection="tasks" item="task" open="(" separator="," close=")">
+            (#{task.conversationId}, #{task.messageId})
+        </foreach>
+    </update>
+
+    <select id="findVersion" resultType="java.lang.Long">
+        SELECT version FROM message_index_task WHERE conversation_id = #{conversationId} AND message_id = #{messageId}
+    </select>
+</mapper>

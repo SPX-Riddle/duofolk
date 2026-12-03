@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.user.search.mapper.OutboxEventMapper">
+    <select id="findUnindexed" resultType="com.duofolk.user.search.entity.SearchEventRow">
+        SELECT e.event_id, e.aggregate_id, e.event_type FROM outbox_event e
+        LEFT JOIN user_search_receipt r ON r.event_id = e.event_id
+        WHERE r.event_id IS NULL
+            AND e.event_type IN ('UserRegistered', 'ProfileUpdated', 'UserDeactivated', 'AgentCreated',
+                'AgentStatusChanged', 'UserStatusChanged')
+        ORDER BY e.occurred_at, e.event_id LIMIT 100
+    </select>
+
+    <select id="findEvents" resultType="com.duofolk.user.search.entity.SearchEventRow">
+        SELECT event_id, aggregate_id, event_type FROM outbox_event WHERE event_id IN
+        <foreach collection="eventIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+</mapper>

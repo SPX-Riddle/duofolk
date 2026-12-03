@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.chat.events.mapper.ChatLifecycleOperationMapper">
+    <sql id="columns">
+        event_id, task_id, user_id, status_version, status, cursor_conversation, completed, receipt_pending
+    </sql>
+
+    <sql id="open">(completed, receipt_pending) IN ((FALSE, FALSE), (FALSE, TRUE), (TRUE, TRUE))</sql>
+
+    <insert id="insertOperation">
+        INSERT INTO chat_lifecycle_operation(event_id, task_id, user_id, status_version, status, completed,
+            receipt_pending)
+        VALUES (#{eventId}, #{taskId}, #{userId}, #{statusVersion}, #{status}, #{completed}, #{receiptPending})
+    </insert>
+
+    <select id="find" resultType="com.duofolk.chat.events.entity.ChatLifecycleOperationDO">
+        SELECT <include refid="columns"/> FROM chat_lifecycle_operation WHERE event_id = #{eventId}
+    </select>
+
+    <select id="lock" resultType="com.duofolk.chat.events.entity.ChatLifecycleOperationDO">
+        SELECT <include refid="columns"/> FROM chat_lifecycle_operation WHERE event_id = #{eventId} FOR UPDATE
+    </select>
+
+    <!-- Each batch extends the claim of whoever works through the operation. -->
+    <update id="advance">
+        UPDATE chat_lifecycle_operation SET cursor_conversation = #{cursor}, completed = #{completed},
+            claimed_until = TIMESTAMPADD(SECOND, #{claimSeconds}, UTC_TIMESTAMP(3))
+        WHERE event_id = #{eventId}
+    </update>
+
+    <update id="receiptSent">
+        UPDATE chat_lifecycle_operation SET receipt_pending = FALSE WHERE event_id = #{eventId}
+    </update>
+
+    <!-- Open operations whose claim lapsed: batches left or a receipt not yet accepted (ix_lifecycle_open). -->
+    <update id="claimOpen">
+        UPDATE chat_lifecycle_operation
+        SET claimed_by = #{token}, claimed_until = TIMESTAMPADD(SECOND, #{claimSeconds}, UTC_TIMESTAMP(3))
+        WHERE <include refid="open"/>
+          AND (claimed_until IS NULL OR claimed_until &lt; UTC_TIMESTAMP(3))
+        ORDER BY event_id LIMIT #{limit}
+    </update>
+
+    <!-- The replica that opened the operation takes it right after the commit, unless a scan was first. -->
+    <update id="claim">
+        UPDATE chat_lifecycle_operation
+        SET claimed_by = #{token}, claimed_until = TIMESTAMPADD(SECOND, #{claimSeconds}, UTC_TIMESTAMP(3))
+        WHERE event_id = #{eventId} AND (claimed_until IS NULL OR claimed_until &lt; UTC_TIMESTAMP(3))
+    </update>
+
+    <select id="listClaimed" resultType="string">
+        SELECT event_id FROM chat_lifecycle_operation WHERE <include refid="open"/> AND claimed_by = #{token}
+    </select>
+
+    <!-- A failed attempt gives the operation back, so the next scan continues it. -->
+    <update id="release">
+        UPDATE chat_lifecycle_operation SET claimed_by = NULL, claimed_until = NULL WHERE event_id = #{eventId}
+    </update>
+</mapper>

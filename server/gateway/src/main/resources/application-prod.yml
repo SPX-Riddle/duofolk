@@ -1,0 +1,15 @@
+# Containers (self-hosted and hosted deployments). Every value comes from the environment.
+server:
+  port: ${SERVER_PORT:8080}
+management:
+  server:
+    port: ${MANAGEMENT_PORT:18080}
+duofolk:
+  # BASE_PATH follows the path of PUBLIC_BASE_URL.
+  base-path-from-public-url: true
+  gateway:
+    user-url: ${USER_SERVICE_URL}
+    chat-url: ${CHAT_SERVICE_URL}
+    admin-url: ${ADMIN_SERVICE_URL}
+    public-base-url: ${PUBLIC_BASE_URL}
+    chat-ws-host: ${CHAT_WS_HOST}

@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>com.duofolk</groupId>
+  <artifactId>duofolk-server</artifactId>
+  <version>${revision}</version>
+  <packaging>pom</packaging>
+  <name>duofolk server</name>
+  <licenses><license><name>Apache License, Version 2.0</name><url>https://www.apache.org/licenses/LICENSE-2.0</url></license></licenses>
+  <properties>
+    <revision>0.0.1-SNAPSHOT</revision>
+    <java.version>25</java.version>
+    <maven.compiler.release>25</maven.compiler.release>
+    <spring-boot.version>4.1.0</spring-boot.version>
+    <spring-cloud.version>2025.1.4</spring-cloud.version>
+    <testcontainers.version>1.21.3</testcontainers.version>
+    <maven-enforcer.version>3.6.1</maven-enforcer.version>
+    <spotless.version>3.11.0</spotless.version>
+    <palantir-java-format.version>2.103.0</palantir-java-format.version>
+    <checkstyle-plugin.version>3.6.0</checkstyle-plugin.version>
+    <checkstyle.version>14.4.0</checkstyle.version>
+    <spotbugs-plugin.version>4.10.5.0</spotbugs-plugin.version>
+    <bouncycastle.version>1.85</bouncycastle.version>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <maven.compiler.parameters>true</maven.compiler.parameters>
+  </properties>
+  <modules>
+    <module>common</module>
+    <module>gateway</module>
+    <module>user</module>
+    <module>chat</module>
+    <module>admin</module>
+  </modules>
+  <dependencyManagement>
+    <dependencies>
+      <!-- Security patches verified against OSV advisories; keep Boot/Cloud on the chosen baseline. -->
+      <dependency><groupId>org.springframework</groupId><artifactId>spring-framework-bom</artifactId><version>7.0.9</version><type>pom</type><scope>import</scope></dependency>
+      <dependency><groupId>tools.jackson</groupId><artifactId>jackson-bom</artifactId><version>3.1.7</version><type>pom</type><scope>import</scope></dependency>
+      <dependency><groupId>io.netty</groupId><artifactId>netty-bom</artifactId><version>4.2.17.Final</version><type>pom</type><scope>import</scope></dependency>
+      <dependency><groupId>io.opentelemetry</groupId><artifactId>opentelemetry-bom</artifactId><version>1.67.0</version><type>pom</type><scope>import</scope></dependency>
+      <dependency><groupId>org.apache.logging.log4j</groupId><artifactId>log4j-bom</artifactId><version>2.25.5</version><type>pom</type><scope>import</scope></dependency>
+      <dependency><groupId>org.apache.tomcat.embed</groupId><artifactId>tomcat-embed-core</artifactId><version>11.0.25</version></dependency>
+      <dependency><groupId>org.apache.tomcat.embed</groupId><artifactId>tomcat-embed-el</artifactId><version>11.0.25</version></dependency>
+      <dependency><groupId>org.apache.tomcat.embed</groupId><artifactId>tomcat-embed-websocket</artifactId><version>11.0.25</version></dependency>
+      <dependency><groupId>org.apache.httpcomponents.client5</groupId><artifactId>httpclient5</artifactId><version>5.6.3</version></dependency>
+      <dependency><groupId>org.apache.httpcomponents.core5</groupId><artifactId>httpcore5</artifactId><version>5.4.3</version></dependency>
+      <dependency><groupId>org.apache.httpcomponents.core5</groupId><artifactId>httpcore5-h2</artifactId><version>5.4.3</version></dependency>
+      <dependency><groupId>org.apache.commons</groupId><artifactId>commons-compress</artifactId><version>1.28.0</version></dependency>
+      <!-- Micrometer tracing and the Elasticsearch client both bring semantic conventions; use the newer one. -->
+      <dependency><groupId>io.opentelemetry.semconv</groupId><artifactId>opentelemetry-semconv</artifactId><version>1.41.1</version></dependency>
+
+      <dependency><groupId>org.testcontainers</groupId><artifactId>testcontainers-bom</artifactId><version>${testcontainers.version}</version><type>pom</type><scope>import</scope></dependency>
+      <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-dependencies</artifactId><version>${spring-boot.version}</version><type>pom</type><scope>import</scope></dependency>
+      <dependency><groupId>org.springframework.cloud</groupId><artifactId>spring-cloud-dependencies</artifactId><version>${spring-cloud.version}</version><type>pom</type><scope>import</scope></dependency>
+      <!-- The Elasticsearch client pulls in Jackson 2; the services use Spring Boot's Jackson 3 mapper. -->
+      <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-elasticsearch</artifactId><version>${spring-boot.version}</version><exclusions><exclusion><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-core</artifactId></exclusion><exclusion><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId></exclusion></exclusions></dependency>
+      <dependency><groupId>com.duofolk</groupId><artifactId>common</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>com.duofolk</groupId><artifactId>common</artifactId><version>${project.version}</version><type>test-jar</type><scope>test</scope></dependency>
+      <dependency><groupId>com.baomidou</groupId><artifactId>mybatis-plus-spring-boot4-starter</artifactId><version>3.5.18</version></dependency>
+      <dependency><groupId>org.apache.rocketmq</groupId><artifactId>rocketmq-client-java</artifactId><version>5.0.8</version></dependency>
+      <dependency><groupId>software.amazon.awssdk</groupId><artifactId>s3</artifactId><version>2.31.70</version></dependency>
+      <dependency><groupId>software.amazon.awssdk</groupId><artifactId>url-connection-client</artifactId><version>2.31.70</version></dependency>
+    </dependencies>
+  </dependencyManagement>
+  <build>
+    <pluginManagement><plugins>
+      <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-compiler-plugin</artifactId><version>3.14.0</version><configuration><release>${maven.compiler.release}</release><parameters>true</parameters></configuration></plugin>
+      <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-surefire-plugin</artifactId><version>3.5.2</version></plugin>
+      <plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId><version>${spring-boot.version}</version><executions><execution><goals><goal>repackage</goal></goals></execution></executions></plugin>
+    </plugins></pluginManagement>
+    <plugins>
+      <!-- Formatting (palantir-java-format, 120 columns). Fix with ./mvnw spotless:apply. -->
+      <plugin>
+        <groupId>com.diffplug.spotless</groupId>
+        <artifactId>spotless-maven-plugin</artifactId>
+        <version>${spotless.version}</version>
+        <configuration>
+          <java>
+            <includes>
+              <include>src/main/java/**/*.java</include>
+              <include>src/test/java/**/*.java</include>
+            </includes>
+            <palantirJavaFormat><version>${palantir-java-format.version}</version></palantirJavaFormat>
+            <importOrder><order>,javax|java,\#</order></importOrder>
+            <removeUnusedImports/>
+            <formatAnnotations/>
+          </java>
+        </configuration>
+        <executions><execution><phase>verify</phase><goals><goal>check</goal></goals></execution></executions>
+      </plugin>
+      <!-- Coding rules the formatter cannot enforce (checkstyle.xml). -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-checkstyle-plugin</artifactId>
+        <version>${checkstyle-plugin.version}</version>
+        <dependencies><dependency><groupId>com.puppycrawl.tools</groupId><artifactId>checkstyle</artifactId><version>${checkstyle.version}</version></dependency></dependencies>
+        <configuration>
+          <configLocation>${maven.multiModuleProjectDirectory}/checkstyle.xml</configLocation>
+          <includeTestSourceDirectory>true</includeTestSourceDirectory>
+          <consoleOutput>true</consoleOutput>
+          <violationSeverity>warning</violationSeverity>
+          <failOnViolation>true</failOnViolation>
+        </configuration>
+        <executions><execution><phase>verify</phase><goals><goal>check</goal></goals></execution></executions>
+      </plugin>
+      <!-- Bug patterns in compiled code. Accepted findings are listed in spotbugs-exclude.xml with reasons. -->
+      <plugin>
+        <groupId>com.github.spotbugs</groupId>
+        <artifactId>spotbugs-maven-plugin</artifactId>
+        <version>${spotbugs-plugin.version}</version>
+        <configuration>
+          <effort>Max</effort>
+          <threshold>Medium</threshold>
+          <excludeFilterFile>${maven.multiModuleProjectDirectory}/spotbugs-exclude.xml</excludeFilterFile>
+        </configuration>
+        <executions><execution><phase>verify</phase><goals><goal>check</goal></goals></execution></executions>
+      </plugin>
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId><artifactId>license-maven-plugin</artifactId><version>2.7.1</version>
+        <executions><execution><id>dependency-licenses</id><phase>verify</phase><goals><goal>add-third-party</goal></goals></execution></executions>
+        <configuration><failOnMissing>true</failOnMissing><failOnBlacklist>true</failOnBlacklist><force>true</force>
+          <includedLicenses>
+            <includedLicense>Apache 2.0</includedLicense>
+            <includedLicense>Apache License 2.0</includedLicense>
+            <includedLicense>Apache License, Version 2.0</includedLicense>
+            <includedLicense>Apache-2.0</includedLicense>
+            <includedLicense>BSD-2-Clause</includedLicense>
+            <includedLicense>BSD-3-Clause</includedLicense>
+            <includedLicense>The BSD License</includedLicense>
+            <includedLicense>Bouncy Castle Licence</includedLicense>
+            <includedLicense>EDL 1.0</includedLicense>
+            <includedLicense>EPL 2.0</includedLicense>
+            <includedLicense>EPL-2.0</includedLicense>
+            <includedLicense>Eclipse Distribution License - v 1.0</includedLicense>
+            <includedLicense>Eclipse Public License 1.0</includedLicense>
+            <includedLicense>Eclipse Public License 2.0</includedLicense>
+            <includedLicense>Eclipse Public License v2.0</includedLicense>
+            <includedLicense>GNU General Public License, version 2 with the GNU Classpath Exception</includedLicense>
+            <includedLicense>GPL2 w/ CPE</includedLicense>
+            <includedLicense>MIT</includedLicense>
+            <includedLicense>MIT License</includedLicense>
+            <includedLicense>MIT-0</includedLicense>
+            <includedLicense>Public Domain</includedLicense>
+            <includedLicense>Public Domain, per Creative Commons CC0</includedLicense>
+            <includedLicense>The Apache License, Version 2.0</includedLicense>
+            <includedLicense>The Apache Software License, Version 2.0</includedLicense>
+            <includedLicense>The GNU General Public License, v2 with Universal FOSS Exception, v1.0</includedLicense>
+          </includedLicenses>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-failsafe-plugin</artifactId>
+        <version>3.5.2</version>
+        <configuration><classesDirectory>${project.build.outputDirectory}</classesDirectory></configuration>
+        <executions><execution><goals><goal>integration-test</goal><goal>verify</goal></goals></execution></executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-enforcer-plugin</artifactId>
+        <version>${maven-enforcer.version}</version>
+        <executions>
+          <execution>
+            <id>enforce</id>
+            <phase>validate</phase>
+            <goals><goal>enforce</goal></goals>
+            <configuration>
+              <rules>
+                <requireJavaVersion><version>[25,26)</version></requireJavaVersion>
+                <dependencyConvergence/>
+                <bannedDependencies><excludes><exclude>com.fasterxml.jackson.core:jackson-databind</exclude><exclude>com.fasterxml.jackson.core:jackson-core</exclude></excludes></bannedDependencies>
+              </rules>
+              <fail>true</fail>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

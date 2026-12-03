@@ -1,0 +1,30 @@
+# Containers (self-hosted and hosted deployments). Every value comes from the environment.
+server:
+  port: ${SERVER_PORT:8080}
+management:
+  server:
+    port: ${MANAGEMENT_PORT:18080}
+spring:
+  elasticsearch:
+    uris: ${ES_URL}
+    username: ${ES_USER:}
+    password: ${ES_PASSWORD:}
+  data:
+    redis:
+      url: ${REDIS_URL}
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:duofolk_user}?connectionTimeZone=UTC
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:}
+duofolk:
+  # BASE_PATH follows the path of PUBLIC_BASE_URL.
+  base-path-from-public-url: true
+  public-base-url: ${PUBLIC_BASE_URL}
+  rocketmq:
+    endpoints: ${ROCKETMQ_ENDPOINTS}
+    access-key: ${ROCKETMQ_ACCESS_KEY:}
+    secret-key: ${ROCKETMQ_SECRET_KEY:}
+  s3:
+    endpoint: ${S3_ENDPOINT}
+    access-key: ${S3_ACCESS_KEY}
+    secret-key: ${S3_SECRET_KEY}

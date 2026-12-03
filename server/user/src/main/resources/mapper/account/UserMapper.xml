@@ -1,0 +1,255 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.user.account.mapper.UserMapper">
+    <sql id="userOnlyColumns">
+        id, type, status, nickname, bio, avatar_key, language, status_version, profile_version,
+        relation_version, agent_limit, ban_reason, banned_at, created_at, updated_at
+    </sql>
+
+    <sql id="userColumns">
+        u.id, u.type, u.status, u.nickname, u.bio, u.avatar_key, u.language, u.status_version,
+        u.profile_version, u.relation_version, u.agent_limit, u.ban_reason, u.banned_at, u.created_at,
+        u.updated_at
+    </sql>
+
+    <!-- A row lock on the account serializes every credential and status mutation. -->
+    <select id="lockById" resultType="com.duofolk.user.account.entity.UserDO">
+        SELECT <include refid="userOnlyColumns"/> FROM `user` WHERE id = #{id} FOR UPDATE
+    </select>
+
+    <select id="lockHumanById" resultType="com.duofolk.user.account.entity.UserDO">
+        SELECT <include refid="userOnlyColumns"/> FROM `user` WHERE id = #{id} AND type = 'human' FOR UPDATE
+    </select>
+
+    <select id="lockStatus" resultType="com.duofolk.user.account.model.AccountStatus">
+        SELECT status FROM `user` WHERE id = #{id} FOR UPDATE
+    </select>
+
+    <select id="lockStatuses" resultType="com.duofolk.user.account.model.AccountStatus">
+        SELECT status FROM `user` WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY id FOR UPDATE
+    </select>
+
+    <select id="countOwnedActiveAgent" resultType="long">
+        SELECT COUNT(*) FROM agent a JOIN `user` u ON u.id = a.owner_id
+        WHERE a.id = #{agentId} AND a.owner_id = #{ownerId} AND u.status = 'active'
+    </select>
+
+    <select id="relationVersions" resultType="com.duofolk.user.friend.entity.RelationVersionRow">
+        SELECT id, status, status_version, relation_version FROM `user` WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY id
+    </select>
+
+    <!-- Locks in ascending id order like lockIds; a locked version stays current until the commit. -->
+    <select id="lockRelationVersions" resultType="com.duofolk.user.friend.entity.RelationVersionRow">
+        SELECT id, status, status_version, relation_version FROM `user` WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY id FOR UPDATE
+    </select>
+
+    <select id="listIdsAfter" resultType="java.lang.Long">
+        SELECT id FROM `user` WHERE id &gt; #{after} ORDER BY id LIMIT #{limit}
+    </select>
+
+    <!-- Locks every involved account in ascending id order to keep lock order deterministic. -->
+    <select id="lockIds" resultType="java.lang.Long">
+        SELECT id FROM `user` WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY id FOR UPDATE
+    </select>
+
+    <select id="accountById" resultType="com.duofolk.user.account.entity.UserAccountRow">
+        SELECT <include refid="userColumns"/>, h.email, h.password_hash, h.auth_version
+        FROM `user` u JOIN human_account h ON h.id = u.id WHERE u.id = #{id}
+    </select>
+
+    <select id="lockAccountById" resultType="com.duofolk.user.account.entity.UserAccountRow">
+        SELECT <include refid="userColumns"/>, h.email, h.password_hash, h.auth_version
+        FROM `user` u JOIN human_account h ON h.id = u.id WHERE u.id = #{id} FOR UPDATE
+    </select>
+
+    <!-- The login statement: the row lock and the pending credential change come back together. -->
+    <select id="lockAccountByEmail" resultType="com.duofolk.user.account.entity.UserAccountRow">
+        SELECT <include refid="userColumns"/>, h.email, h.password_hash, h.auth_version,
+            EXISTS(SELECT 1 FROM auth_mutation m WHERE m.subject_id = u.id
+                AND m.state IN ('PREPARED', 'COMMITTED')) AS pending_auth
+        FROM `user` u JOIN human_account h ON h.id = u.id WHERE h.email = #{email} FOR UPDATE
+    </select>
+
+    <select id="accountByEmail" resultType="com.duofolk.user.account.entity.UserAccountRow">
+        SELECT <include refid="userColumns"/>, h.email, h.password_hash, h.auth_version
+        FROM `user` u JOIN human_account h ON h.id = u.id WHERE h.email = #{email}
+    </select>
+
+    <select id="profile" resultType="com.duofolk.user.account.entity.UserProfileRow">
+        SELECT <include refid="userColumns"/>, a.owner_id, o.nickname AS owner_nickname FROM `user` u
+        LEFT JOIN agent a ON a.id = u.id LEFT JOIN `user` o ON o.id = a.owner_id
+        WHERE u.id = #{id}
+        <if test="activeOnly">AND u.status = 'active'</if>
+    </select>
+
+    <select id="profiles" resultType="com.duofolk.user.account.entity.UserProfileRow">
+        SELECT <include refid="userColumns"/>, a.owner_id, o.nickname AS owner_nickname FROM `user` u
+        LEFT JOIN agent a ON a.id = u.id LEFT JOIN `user` o ON o.id = a.owner_id
+        WHERE u.id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY u.id
+    </select>
+
+    <select id="cacheVersions" resultType="com.duofolk.user.account.entity.UserProfileRow">
+        SELECT id, status_version, profile_version FROM `user` WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <!-- Administrator search: cursor paging, optional numeric or e-mail match, optional type and status. -->
+    <select id="adminUsers" resultType="com.duofolk.user.account.entity.AdminUserRow">
+        SELECT u.id, u.type, u.nickname, u.status, u.agent_limit, u.ban_reason, u.banned_at, u.created_at,
+            h.email, a.owner_id, a.runtime_kind, a.ban_source, a.cleanup_status,
+            (SELECT COUNT(*) FROM agent owned WHERE owned.owner_id = u.id AND owned.status &lt;&gt; 'deactivated')
+                AS agent_count
+        FROM `user` u LEFT JOIN human_account h ON h.id = u.id LEFT JOIN agent a ON a.id = u.id
+        WHERE u.id &gt; #{after}
+        <if test="query != null and query != ''">
+            <choose>
+                <when test="queryId != null">AND u.id = #{queryId}</when>
+                <otherwise>AND h.email = #{query}</otherwise>
+            </choose>
+        </if>
+        <if test="type != null">AND u.type = #{type}</if>
+        <if test="status != null">AND u.status = #{status}</if>
+        ORDER BY u.id LIMIT #{limit}
+    </select>
+
+    <select id="adminUser" resultType="com.duofolk.user.account.entity.AdminUserRow">
+        SELECT u.id, u.type, u.nickname, u.status, u.agent_limit, u.ban_reason, u.banned_at, u.created_at,
+            h.email, a.owner_id, a.runtime_kind, a.ban_source, a.cleanup_status,
+            (SELECT COUNT(*) FROM agent owned WHERE owned.owner_id = u.id AND owned.status &lt;&gt; 'deactivated')
+                AS agent_count
+        FROM `user` u LEFT JOIN human_account h ON h.id = u.id LEFT JOIN agent a ON a.id = u.id
+        WHERE u.id = #{id}
+    </select>
+
+    <select id="adminUsersByIds" resultType="com.duofolk.user.account.entity.AdminUserRow">
+        SELECT u.id, u.type, u.nickname, u.status, u.agent_limit, u.ban_reason, u.banned_at, u.created_at,
+            h.email, a.owner_id, a.runtime_kind, a.ban_source, a.cleanup_status,
+            (SELECT COUNT(*) FROM agent owned WHERE owned.owner_id = u.id AND owned.status &lt;&gt; 'deactivated')
+                AS agent_count
+        FROM `user` u LEFT JOIN human_account h ON h.id = u.id LEFT JOIN agent a ON a.id = u.id
+        WHERE u.id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <select id="adminAgents" resultType="com.duofolk.user.account.entity.AdminUserRow">
+        SELECT u.id, u.type, u.nickname, u.status, u.agent_limit, u.ban_reason, u.banned_at, u.created_at,
+            h.email, a.owner_id, a.runtime_kind, a.ban_source, a.cleanup_status,
+            (SELECT COUNT(*) FROM agent owned WHERE owned.owner_id = u.id AND owned.status &lt;&gt; 'deactivated')
+                AS agent_count
+        FROM `user` u LEFT JOIN human_account h ON h.id = u.id LEFT JOIN agent a ON a.id = u.id
+        WHERE a.owner_id = #{ownerId} AND u.id &gt; #{after}
+        ORDER BY u.id LIMIT #{limit}
+    </select>
+
+    <insert id="insertHumanUser">
+        INSERT INTO `user`(id, type, nickname, bio, language, status, status_version, created_at, updated_at)
+        VALUES (#{id}, 'human', #{nickname}, #{bio}, #{language}, #{status}, #{statusVersion},
+            UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))
+    </insert>
+
+    <insert id="insertAgentUser">
+        INSERT INTO `user`(id, type, status, nickname, language, created_at, updated_at)
+        VALUES (#{id}, 'agent', 'active', #{nickname}, #{language}, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))
+    </insert>
+
+    <update id="updateProfile">        UPDATE `user` SET nickname = #{nickname}, bio = #{bio}, language = #{language},
+            profile_version = profile_version + 1, updated_at = UTC_TIMESTAMP(3)
+        WHERE id = #{id}
+    </update>
+
+    <update id="updateAvatar">
+        UPDATE `user` SET avatar_key = #{key}, profile_version = profile_version + 1,
+            updated_at = UTC_TIMESTAMP(3) WHERE id = #{id}
+    </update>
+
+    <select id="selectAvatarKey" resultType="java.lang.String">
+        SELECT avatar_key FROM `user` WHERE id = #{id}
+    </select>
+
+    <!-- Locks only the account's own row; the owner joined for an Agent's profile is read, not locked. -->
+    <select id="lockProfile" resultType="com.duofolk.user.account.entity.UserProfileRow">
+        SELECT <include refid="userColumns"/>, a.owner_id, o.nickname AS owner_nickname FROM `user` u
+        LEFT JOIN agent a ON a.id = u.id LEFT JOIN `user` o ON o.id = a.owner_id
+        WHERE u.id = #{id} FOR UPDATE OF u
+    </select>
+
+    <!-- The condition keeps status_version monotonic when the same state is written twice. -->
+    <update id="updateStatusConditional">
+        UPDATE `user` SET status = #{status}, status_version = status_version + 1, ban_reason = #{reason},
+        <choose>
+            <when test="banned">banned_at = UTC_TIMESTAMP(3)</when>
+            <otherwise>banned_at = NULL</otherwise>
+        </choose>
+        , updated_at = UTC_TIMESTAMP(3) WHERE id = #{id} AND status &lt;&gt; #{status}
+    </update>
+
+    <update id="updateStatusForAgent">
+        UPDATE `user` SET status = #{status}, status_version = #{version}, ban_reason = #{reason},
+        <choose>
+            <when test="banned">banned_at = UTC_TIMESTAMP(3)</when>
+            <otherwise>banned_at = NULL</otherwise>
+        </choose>
+        , updated_at = UTC_TIMESTAMP(3) WHERE id = #{id}
+    </update>
+
+    <!-- Takes each Agent's status version from its agent row, which the same transaction raised first. -->
+    <update id="updateStatusForAgents">
+        UPDATE `user` u JOIN agent a ON a.id = u.id
+        SET u.status = #{status}, u.status_version = a.status_version, u.ban_reason = #{reason},
+        <choose>
+            <when test="banned">u.banned_at = UTC_TIMESTAMP(3)</when>
+            <otherwise>u.banned_at = NULL</otherwise>
+        </choose>
+        , u.updated_at = UTC_TIMESTAMP(3) WHERE u.id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </update>
+
+    <update id="deactivateAgentUsers">
+        UPDATE `user` u JOIN agent a ON a.id = u.id
+        SET u.status = 'deactivated', u.status_version = a.status_version, u.updated_at = UTC_TIMESTAMP(3)
+        WHERE u.id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </update>
+
+    <update id="updateAgentLimit">
+        UPDATE `user` SET agent_limit = #{limit} WHERE id = #{id}
+    </update>
+
+    <select id="selectStatusVersion" resultType="long">
+        SELECT status_version FROM `user` WHERE id = #{id}
+    </select>
+
+    <update id="incrementRelationVersion">
+        UPDATE `user` SET relation_version = relation_version + 1 WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </update>
+
+    <select id="selectRelationVersion" resultType="long">
+        SELECT relation_version FROM `user` WHERE id = #{id}
+    </select>
+
+    <update id="deactivateHuman">
+        UPDATE `user` SET status = 'deactivated', nickname = 'Deleted user', bio = '', avatar_key = NULL,
+            status_version = status_version + 1, profile_version = profile_version + 1,
+            relation_version = relation_version + 1, updated_at = UTC_TIMESTAMP(3) WHERE id = #{id}
+    </update>
+
+    <update id="activateAgentUser">
+        UPDATE `user` SET status = 'active', status_version = #{version}, updated_at = UTC_TIMESTAMP(3)
+        WHERE id = #{id}
+    </update>
+
+    <update id="updateTypeAndStatus">
+        UPDATE `user` SET type = #{type}, status = #{status} WHERE id = #{id}
+    </update>
+</mapper>

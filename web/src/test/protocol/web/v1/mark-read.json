@@ -1,0 +1,8 @@
+{
+  "type": "markRead",
+  "id": "read-1",
+  "data": {
+    "conversationId": "4201",
+    "seq": "89"
+  }
+}

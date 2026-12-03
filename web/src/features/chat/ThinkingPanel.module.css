@@ -1,0 +1,132 @@
+/* The header bar of an Agent reply card. */
+:global(.room) .thinking-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 1px solid var(--turn-border);
+}
+:global(.room) .thinking-header.with-action {
+  min-width: 220px;
+  padding: 5px 10px 5px 7px;
+}
+:global(.room) .thinking-status,
+:global(.room) .thinking-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  padding: 7px 13px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--ink-secondary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: left;
+}
+:global(.room) .thinking-toggle {
+  min-height: 0;
+  cursor: pointer;
+}
+:global(.room) .thinking-header.with-action .thinking-status,
+:global(.room) .thinking-header.with-action .thinking-toggle {
+  flex: 0 1 auto;
+  padding: 3px 8px 3px 6px;
+  border-radius: 7px;
+}
+:global(.room) .thinking-toggle:hover:not(:disabled) {
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink);
+  filter: none;
+}
+:global(.room) .thinking-header.with-action .thinking-toggle:hover:not(:disabled) {
+  background: var(--hover);
+}
+:global(.room) .thinking-action {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+:global(.room) .thinking-spin {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  border: 2px solid var(--ai-bg);
+  border-top-color: var(--ai-ink);
+  border-radius: 50%;
+  animation: thinking-spin 0.8s linear infinite;
+}
+:global(.room) .thinking-icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  stroke-width: 2;
+}
+:global(.room) .thinking-icon.done {
+  color: var(--online);
+}
+:global(.room) .thinking-icon.stopped {
+  color: var(--muted);
+}
+:global(.room) .thinking-icon.failed {
+  color: var(--danger);
+}
+:global(.room) .thinking-elapsed {
+  color: var(--muted);
+  font-size: 11px;
+}
+:global(.room) .thinking-elapsed::before {
+  content: '·';
+  margin-right: 6px;
+  font-family: inherit;
+}
+:global(.room) .thinking-chevron {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin: 0 4px 3px auto;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform 0.15s ease;
+}
+:global(.room) .thinking-header.with-action .thinking-chevron {
+  margin: 0 2px 3px 4px;
+}
+:global(.room) :global(.thinking-panel):global(.open) .thinking-chevron {
+  margin-bottom: -3px;
+  transform: rotate(-135deg);
+}
+:global(.room) .thinking-body {
+  max-height: 240px;
+  padding: 8px 13px;
+  overflow: auto;
+  border-bottom: 1px solid var(--turn-border);
+  color: var(--muted);
+  font-size: 12.5px;
+  overscroll-behavior: contain;
+}
+:global(.room) .thinking-text,
+:global(.room) .thinking-note {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+}
+:global(.room) .thinking-note {
+  color: var(--muted);
+}
+@media (prefers-reduced-motion: reduce) {
+  :global(.room) .thinking-spin {
+    animation: none;
+  }
+}
+@keyframes thinking-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

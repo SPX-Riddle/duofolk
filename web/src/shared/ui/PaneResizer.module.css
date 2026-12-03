@@ -1,0 +1,37 @@
+@media (min-width: 768px) {
+  .pane-resizer {
+    position: absolute;
+    z-index: 5;
+    top: 0;
+    bottom: 0;
+    left: calc(var(--pane-size) - 3px);
+    width: 7px;
+    cursor: col-resize;
+    touch-action: none;
+  }
+  .pane-resizer::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 3px;
+    width: 1px;
+    background: transparent;
+    transition: background-color 0.15s;
+  }
+  .pane-resizer:hover::after,
+  .pane-resizer:focus-visible::after,
+  :global(.pane-resizing) .pane-resizer::after {
+    width: 2px;
+    left: 2px;
+    background: var(--primary);
+  }
+  .pane-resizer:focus-visible {
+    outline: none;
+  }
+}
+@media (max-width: 767px) {
+  .pane-resizer {
+    display: none;
+  }
+}

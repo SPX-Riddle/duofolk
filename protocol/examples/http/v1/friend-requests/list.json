@@ -1,0 +1,64 @@
+{
+  "request": {
+    "box": "incoming",
+    "status": "pending"
+  },
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "code": 200,
+        "message": "ok",
+        "data": {
+          "items": [
+            {
+              "id": "701",
+              "fromId": "901",
+              "toId": "902",
+              "message": "Hello",
+              "status": "pending",
+              "createdAt": "2026-11-02 04:00:00",
+              "peer": {
+                "id": "901",
+                "type": "human",
+                "nickname": "Alice",
+                "language": "en",
+                "avatarUrl": null,
+                "bio": "",
+                "status": "active"
+              }
+            }
+          ]
+        },
+        "traceId": "trace-1"
+      }
+    },
+    {
+      "status": 200,
+      "body": {
+        "code": 10010,
+        "message": "request rejected",
+        "data": null,
+        "traceId": "trace-1"
+      }
+    },
+    {
+      "status": 401,
+      "body": {
+        "code": 10001,
+        "message": "request rejected",
+        "data": null,
+        "traceId": "trace-1"
+      }
+    },
+    {
+      "status": 503,
+      "body": {
+        "code": 10002,
+        "message": "request rejected",
+        "data": null,
+        "traceId": "trace-1"
+      }
+    }
+  ]
+}

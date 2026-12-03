@@ -1,0 +1,20 @@
+# Containers (self-hosted and hosted deployments). Every value comes from the environment.
+server:
+  port: ${SERVER_PORT:8080}
+management:
+  server:
+    port: ${MANAGEMENT_PORT:18080}
+spring:
+  data:
+    redis:
+      url: ${REDIS_URL}
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:duofolk_admin}?connectionTimeZone=UTC
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:}
+duofolk:
+  # BASE_PATH follows the path of PUBLIC_BASE_URL.
+  base-path-from-public-url: true
+  public-base-url: ${PUBLIC_BASE_URL}
+  user-service-url: ${USER_SERVICE_URL}
+  chat-service-url: ${CHAT_SERVICE_URL}

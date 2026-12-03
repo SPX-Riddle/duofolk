@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "common/attachment.schema.json",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "mimeType",
+    "size",
+    "status",
+    "purpose"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9]+$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "mimeType": {
+      "type": "string",
+      "minLength": 1
+    },
+    "size": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 20971520
+    },
+    "status": {
+      "enum": [
+        "available",
+        "pending",
+        "expired"
+      ]
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{64}$"
+    },
+    "url": {
+      "type": "string",
+      "format": "uri"
+    },
+    "expiresAt": {
+      "$ref": "timestamp.schema.json"
+    },
+    "purpose": {
+      "enum": [
+        "normal",
+        "replyFullText"
+      ]
+    }
+  }
+}

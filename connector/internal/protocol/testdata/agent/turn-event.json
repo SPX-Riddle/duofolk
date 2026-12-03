@@ -1,0 +1,10 @@
+{
+  "type": "turnEvent",
+  "data": {
+    "conversationId": "4201",
+    "turnId": "7001",
+    "kind": "text",
+    "streamSeq": "1",
+    "text": "Working"
+  }
+}

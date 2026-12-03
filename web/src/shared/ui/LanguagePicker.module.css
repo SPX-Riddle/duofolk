@@ -1,0 +1,81 @@
+.language-picker {
+  position: relative;
+  display: inline-flex;
+  width: 112px;
+  max-width: 100%;
+  flex-shrink: 0;
+}
+.language-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 100;
+  width: 100%;
+  min-width: 112px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.pill {
+  width: auto;
+}
+.language-picker.pill :global(.language-select) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  min-width: 0;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--ink-secondary);
+  background: rgba(255, 255, 255, 0.75);
+  background-image: none;
+  font-size: 13px;
+  line-height: 1;
+  white-space: nowrap;
+}
+.language-picker.pill :global(.language-select):hover {
+  filter: none;
+  background: var(--surface);
+}
+.language-picker.pill :global(.language-select):focus,
+.language-picker.pill :global(.language-select)[aria-expanded='true'] {
+  color: var(--ink);
+  background: var(--surface);
+}
+.language-picker.pill :global(.language-select):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.language-picker.pill .icon {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.language-picker.pill .language-menu {
+  width: max-content;
+  min-width: 100%;
+  padding: 6px;
+  border: 0;
+  border-radius: 14px;
+  box-shadow: var(--shadow-popover);
+}
+.language-picker.pill .language-menu :global(.language-option) {
+  min-width: 128px;
+  min-height: 34px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: var(--radius-control);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: normal;
+}
+@media (max-width: 767px) {
+  :global(.workspace-header) .language-picker {
+    display: none;
+  }
+}

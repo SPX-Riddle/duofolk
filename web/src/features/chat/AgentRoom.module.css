@@ -1,0 +1,37 @@
+.agent-view-room :global(.timeline) {
+  padding-top: 18px;
+}
+.room-details-drawer {
+  left: auto;
+  right: 0;
+  top: 0;
+  transform: none;
+  width: min(344px, 100vw);
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 0;
+  padding: 22px;
+}
+.room-details-drawer header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.room-details-drawer header h2 {
+  margin: 0;
+}
+.room-details-drawer > p {
+  margin: 18px 0;
+  font-size: 16px;
+}
+.room-details-drawer > button {
+  display: block;
+  margin: 12px 0;
+  text-align: left;
+  font-size: 12px;
+}
+@media (max-width: 767px) {
+  .room-details-drawer {
+    width: 100%;
+  }
+}

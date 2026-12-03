@@ -1,0 +1,21 @@
+{
+  "request": {
+    "operationId": "warning-1",
+    "userId": "1842",
+    "text": "Please review your Agent output."
+  },
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "code": 200,
+        "message": "ok",
+        "data": {
+          "operationId": "warning-1",
+          "status": "pending"
+        },
+        "traceId": "trace-1"
+      }
+    }
+  ]
+}

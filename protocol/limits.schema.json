@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "limits.schema.json",
+  "type": "object",
+  "required": [
+    "version",
+    "frame",
+    "message",
+    "turn",
+    "web"
+  ],
+  "properties": {
+    "version": {
+      "type": "string",
+      "const": "0.0.4"
+    },
+    "frame": {
+      "type": "object",
+      "required": [
+        "maxBytes"
+      ],
+      "properties": {
+        "maxBytes": {
+          "const": 1048576
+        }
+      },
+      "additionalProperties": false
+    },
+    "message": {
+      "type": "object",
+      "required": [
+        "maxTextCodePoints",
+        "maxAttachments",
+        "maxFullTextAttachments",
+        "maxFileBytes"
+      ],
+      "properties": {
+        "maxTextCodePoints": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16000
+        },
+        "maxAttachments": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "maxFullTextAttachments": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "maxFileBytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20971520
+        }
+      },
+      "additionalProperties": false
+    },
+    "turn": {
+      "type": "object",
+      "required": [
+        "offlineGraceSeconds",
+        "idleTimeoutSeconds",
+        "thinkingMaxBytes",
+        "historyMaxItems"
+      ],
+      "properties": {
+        "offlineGraceSeconds": {
+          "type": "integer",
+          "minimum": 60,
+          "maximum": 86400
+        },
+        "idleTimeoutSeconds": {
+          "type": "integer",
+          "minimum": 60,
+          "maximum": 86400
+        },
+        "thinkingMaxBytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65536
+        },
+        "historyMaxItems": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        }
+      },
+      "additionalProperties": false
+    },
+    "web": {
+      "type": "object",
+      "required": [
+        "syncIntervalSeconds",
+        "receiptRetentionDays",
+        "requestVerificationHours"
+      ],
+      "properties": {
+        "syncIntervalSeconds": {
+          "type": "object",
+          "required": [
+            "default",
+            "min",
+            "max"
+          ],
+          "properties": {
+            "default": {
+              "type": "integer",
+              "minimum": 10,
+              "maximum": 300
+            },
+            "min": {
+              "const": 10
+            },
+            "max": {
+              "const": 300
+            }
+          },
+          "additionalProperties": false
+        },
+        "receiptRetentionDays": {
+          "type": "integer",
+          "minimum": 7
+        },
+        "requestVerificationHours": {
+          "type": "integer",
+          "minimum": 24
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

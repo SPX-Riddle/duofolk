@@ -1,0 +1,19 @@
+{
+  "request": {
+    "operationId": "warning-1"
+  },
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "code": 200,
+        "message": "ok",
+        "data": {
+          "operationId": "warning-1",
+          "status": "completed"
+        },
+        "traceId": "trace-1"
+      }
+    }
+  ]
+}

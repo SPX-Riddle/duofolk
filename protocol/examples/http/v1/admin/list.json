@@ -1,0 +1,49 @@
+{
+  "request": {},
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "code": 200,
+        "message": "success",
+        "data": [
+          {
+            "id": "100",
+            "username": "admin",
+            "role": "superAdmin",
+            "status": "enabled",
+            "mustChangePassword": true
+          }
+        ],
+        "traceId": "0123456789abcdef0123456789abcdef"
+      }
+    },
+    {
+      "status": 200,
+      "body": {
+        "code": 40001,
+        "message": "Login failed",
+        "data": null,
+        "traceId": "0123456789abcdef0123456789abcdef"
+      }
+    },
+    {
+      "status": 401,
+      "body": {
+        "code": 10001,
+        "message": "Authentication required",
+        "data": null,
+        "traceId": "0123456789abcdef0123456789abcdef"
+      }
+    },
+    {
+      "status": 503,
+      "body": {
+        "code": 10002,
+        "message": "Authentication unavailable",
+        "data": null,
+        "traceId": "0123456789abcdef0123456789abcdef"
+      }
+    }
+  ]
+}

@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.duofolk.chat.conversation.mapper.ConversationMapper">
+    <sql id="columns">
+        id, kind, first_user_id, second_user_id, relationship_active, first_relation_version,
+        second_relation_version, last_seq, expired_before_seq, last_mention_all_seq, created_at, updated_at
+    </sql>
+
+    <!-- The conversation row is the sequence lock for every append. -->
+    <select id="lockById" resultType="com.duofolk.chat.conversation.entity.ConversationDO">
+        SELECT <include refid="columns"/> FROM conversation WHERE id = #{id} FOR UPDATE
+    </select>
+
+    <!-- New direct and system conversations; a duplicate of uq_conversation_pair means another event created one. -->
+    <insert id="insertNew">
+        INSERT INTO conversation(id, kind, first_user_id, second_user_id, relationship_active, first_relation_version,
+            second_relation_version, last_seq, created_at, updated_at)
+        VALUES
+        <foreach collection="rows" item="c" separator=",">
+            (#{c.id}, #{c.kind}, #{c.firstUserId}, #{c.secondUserId}, #{c.relationshipActive},
+            #{c.firstRelationVersion}, #{c.secondRelationVersion}, #{c.lastSeq}, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))
+        </foreach>
+    </insert>
+
+    <!--
+        What one friendship event changes on its conversation: a newer relationship version (equal versions were
+        validated before) and the number of its notice. Either part may be absent.
+    -->
+    <update id="applyCreation">
+        UPDATE conversation SET
+        <if test="friendship != null">
+            relationship_active = #{friendship},
+            first_relation_version = #{firstVersion}, second_relation_version = #{secondVersion},
+        </if>
+        <if test="seq != null">last_seq = GREATEST(last_seq, #{seq}),</if>
+            updated_at = UTC_TIMESTAMP(3)
+        WHERE id = #{id}
+    </update>
+
+    <!-- Messages written into existing conversations: each conversation's highest new number and its activity. -->
+    <update id="raiseLastSeq">
+        UPDATE conversation SET
+            last_seq = GREATEST(last_seq, CASE id
+            <foreach collection="seqs" index="id" item="seq">WHEN #{id} THEN #{seq} </foreach>
+            END),
+            updated_at = UTC_TIMESTAMP(3)
+        WHERE id IN <foreach collection="seqs" index="id" open="(" separator="," close=")">#{id}</foreach>
+    </update>
+
+    <select id="listSystem" resultType="com.duofolk.chat.conversation.entity.ConversationDO">
+        SELECT <include refid="columns"/> FROM conversation
+        WHERE kind = 'system' AND second_user_id = 0 AND first_user_id IN
+        <foreach collection="userIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <!-- The next page of the conversations a user is a member of; account cleanup works through them. -->
+    <select id="listMemberships" resultType="com.duofolk.chat.conversation.entity.ConversationDO">
+        SELECT c.id, c.kind FROM conversation_member m JOIN conversation c ON c.id = m.conversation_id
+        WHERE m.user_id = #{userId} AND m.conversation_id &gt; #{after}
+        ORDER BY m.conversation_id LIMIT #{limit}
+    </select>
+
+    <!-- Locks a batch of conversations in ID order. -->
+    <select id="lockAll" resultType="com.duofolk.chat.conversation.entity.ConversationDO">
+        SELECT <include refid="columns"/> FROM conversation WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY id FOR UPDATE
+    </select>
+
+    <select id="findDirect" resultType="com.duofolk.chat.conversation.entity.ConversationDO">
+        SELECT <include refid="columns"/> FROM conversation
+        WHERE kind = 'direct' AND first_user_id = #{first} AND second_user_id = #{second}
+    </select>
+
+    <update id="setLastSeq">
+        UPDATE conversation SET last_seq = #{seq} WHERE id = #{id}
+    </update>
+
+</mapper>

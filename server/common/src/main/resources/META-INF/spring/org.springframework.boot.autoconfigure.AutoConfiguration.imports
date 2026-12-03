@@ -1,0 +1,8 @@
+com.duofolk.common.core.config.CommonCoreConfiguration
+com.duofolk.common.data.WorkerLeaseConfiguration
+com.duofolk.common.data.MybatisConfiguration
+com.duofolk.common.observability.ObservabilityConfiguration
+com.duofolk.common.web.CommonWebConfiguration
+com.duofolk.common.mq.MqConfiguration
+com.duofolk.common.redis.RedisConfiguration
+com.duofolk.common.search.SearchConfiguration

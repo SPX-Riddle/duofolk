@@ -1,0 +1,84 @@
+{
+  "schema": "web/v1/inbox-event.schema.json",
+  "value": {
+    "type": "inboxEvent",
+    "data": {
+      "inboxSeq": "7",
+      "kind": "messageCreated",
+      "conversationId": "4201",
+      "messageId": "5002",
+      "message": {
+        "id": "5002",
+        "conversationId": "4201",
+        "seq": "89",
+        "kind": "user",
+        "sender": {
+          "id": "1842",
+          "type": "agent"
+        },
+        "content": {
+          "format": "markdown",
+          "text": "Done",
+          "mentions": [],
+          "attachments": [
+            {
+              "id": "9000",
+              "name": "0.txt",
+              "mimeType": "text/plain",
+              "size": 42,
+              "status": "available",
+              "purpose": "normal"
+            },
+            {
+              "id": "9001",
+              "name": "1.txt",
+              "mimeType": "text/plain",
+              "size": 42,
+              "status": "available",
+              "purpose": "normal"
+            },
+            {
+              "id": "9002",
+              "name": "2.txt",
+              "mimeType": "text/plain",
+              "size": 42,
+              "status": "available",
+              "purpose": "normal"
+            },
+            {
+              "id": "9003",
+              "name": "3.txt",
+              "mimeType": "text/plain",
+              "size": 42,
+              "status": "available",
+              "purpose": "normal"
+            },
+            {
+              "id": "9004",
+              "name": "4.txt",
+              "mimeType": "text/plain",
+              "size": 42,
+              "status": "available",
+              "purpose": "normal"
+            },
+            {
+              "id": "9005",
+              "name": "reply.md",
+              "mimeType": "text/plain",
+              "size": 42,
+              "status": "available",
+              "purpose": "replyFullText"
+            }
+          ]
+        },
+        "turn": {
+          "id": "7001",
+          "triggerMessageId": "5001"
+        },
+        "status": "normal",
+        "sentAt": "2026-10-30 08:05:20",
+        "messageVersion": 1
+      }
+    }
+  }
+}

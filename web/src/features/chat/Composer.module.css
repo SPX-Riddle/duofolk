@@ -1,0 +1,278 @@
+@layer components {
+  .composer-tools {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    justify-content: flex-end;
+    font-size: 11px;
+  }
+  .composer-tools > details {
+    margin-right: auto;
+    position: relative;
+  }
+  .composer-tools details[open] {
+    max-height: 220px;
+    overflow: auto;
+  }
+  .file-button {
+    cursor: pointer;
+    color: var(--primary);
+    margin-right: auto;
+  }
+  .file-button input {
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    position: absolute;
+  }
+}
+.composer-tools {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 8px;
+  justify-content: flex-start;
+}
+.composer-tools .file-button {
+  order: 0;
+  margin: 0;
+}
+.composer-tools :global(.primary) {
+  margin-left: auto;
+  min-width: 84px;
+  min-height: 38px;
+}
+.compose-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 7px;
+}
+.compose-bottom :global(.primary) {
+  min-width: 84px;
+  min-height: 38px;
+}
+.composer-quote b {
+  display: block;
+  font-weight: 500;
+}
+.composer-quote span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.composer-quote {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-left: 2px solid var(--quote-border);
+  background: var(--field);
+  margin-bottom: 6px;
+  font-size: 12px;
+}
+.composer-quote > div {
+  flex: 1;
+  min-width: 0;
+}
+.composer-quote button {
+  border: 0;
+  background: transparent;
+}
+:global(.room) .composer-tools {
+  gap: 2px;
+  margin-bottom: 0;
+}
+/* The input and the send button share one row; the button stays at the bottom as the text grows. */
+.composer-main {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 10px;
+  min-height: 0;
+  padding-left: 6px;
+}
+:global(.room) .compose-bottom {
+  align-self: flex-end;
+  flex: none;
+  gap: 8px;
+  margin: 0;
+}
+:global(.room) .compose-bottom :global(.primary) {
+  min-width: 0;
+  height: 36px;
+  min-height: 0;
+  padding: 0 14px;
+  border: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+/* Sending is unavailable until there is something to send; the button keeps its colour. */
+:global(.room) .compose-bottom :global(.primary):disabled {
+  color: var(--primary-contrast);
+  background: var(--primary);
+  opacity: 0.5;
+  cursor: default;
+}
+:global(.room) .compose-bottom :global(.primary) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+:global(.room) .compose-bottom :global(.primary) svg {
+  width: 16px;
+  height: 16px;
+  order: 1;
+}
+:global(.room) .compose-bottom :global(.error) {
+  color: var(--danger);
+  font-size: 11px;
+}
+.composer-tools [open] > [data-tooltip]::after {
+  display: none;
+}
+.composer-tools [data-tooltip]::after {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+:global(.room) :global(.composer) > .composer-tools {
+  flex: 0 0 auto;
+  margin: 0 0 2px;
+}
+:global(.room) .composer-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  overflow-y: auto;
+}
+:global(.room) .composer-body textarea {
+  flex: 0 0 auto;
+  min-height: 24px;
+  max-height: none;
+  margin: 0;
+  overflow: hidden;
+  resize: none;
+}
+:global(.room) :global(.composer) > .compose-bottom {
+  flex: 0 0 auto;
+}
+.composer-quotes {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+:global(.room) .composer-quote {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  min-width: 160px;
+  max-width: 50%;
+  margin: 0;
+  padding: 5px 6px 5px 10px;
+  border-left: 2px solid var(--line);
+  border-radius: 2px 6px 6px 2px;
+  background: var(--field);
+  color: var(--ink-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+:global(.room) .composer-quote > div {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+:global(.room) .composer-quote b {
+  flex-shrink: 0;
+  color: var(--ink-secondary);
+  font-weight: 500;
+}
+:global(.room) .composer-quote span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:global(.room) .composer-quote button {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+}
+:global(.room) .composer-quote button:hover {
+  background: var(--field);
+  color: var(--ink-secondary);
+}
+:global(.room) .composer-quote button svg {
+  width: 13px;
+  height: 13px;
+}
+@media (max-width: 767px) {
+  :global(.room) .composer-quote {
+    max-width: 100%;
+  }
+}
+/* Attachment cards (2026-11-11 revision): one size for images and files, in drafts and messages. */
+.upload-cards {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* Mentions: one coloured unit in the composer (mirrored under a transparent textarea) and bubbles. */
+.composer-field {
+  position: relative;
+  flex: 0 0 auto;
+}
+:global(.room) .composer-field textarea {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--ink);
+}
+:global(.room) .composer-field textarea::placeholder {
+  color: var(--muted);
+}
+:global(.room) .composer-field textarea::selection {
+  background: var(--selection-bg);
+  color: transparent;
+}
+.composer-mirror {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  padding: 3px 1px;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  line-height: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+  pointer-events: none;
+}
+.composer-mirror :global(.mention) {
+  font-weight: inherit;
+}

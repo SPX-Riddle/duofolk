@@ -1,0 +1,96 @@
+.multi-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 105px;
+  padding: 17px 24px;
+  border-top: 1px solid var(--line);
+  background: #fff;
+}
+.multi-bar p {
+  margin: 0;
+  font-size: 13px;
+}
+.multi-bar p strong {
+  color: var(--primary);
+  font-weight: 600;
+}
+.multi-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 22px;
+}
+.batch-action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-secondary);
+  font-size: 11px;
+}
+.batch-action > span {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: #fff;
+}
+.batch-action svg {
+  width: 17px;
+  height: 17px;
+}
+.batch-action:hover:not(:disabled) > span {
+  border-color: var(--reaction-border);
+  background: var(--hover);
+  color: var(--primary);
+}
+.batch-action:disabled {
+  opacity: 0.45;
+}
+.batch-action:global(.delete) {
+  color: var(--danger);
+}
+.batch-action:global(.delete):hover:not(:disabled) > span {
+  border-color: transparent;
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.multi-cancel {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+}
+.multi-cancel:hover {
+  background: var(--hover);
+  color: var(--primary);
+}
+.multi-cancel svg {
+  width: 18px;
+  height: 18px;
+}
+@media (max-width: 767px) {
+  .multi-bar {
+    gap: 13px;
+    min-height: 87px;
+    padding: 12px 18px;
+  }
+  .multi-actions {
+    justify-content: space-between;
+    width: 100%;
+    gap: 18px;
+  }
+}

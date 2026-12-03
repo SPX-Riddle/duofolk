@@ -1,0 +1,16 @@
+{
+  "schema": "agent/v1/turn-result.schema.json",
+  "value": {
+    "type": "turnResult",
+    "data": {
+      "conversationId": "4201",
+      "turnId": "7001",
+      "outcome": "failed",
+      "finishedAt": "2026-10-30 08:00:05",
+      "error": {
+        "code": 50003,
+        "message": "runtime failed"
+      }
+    }
+  }
+}
