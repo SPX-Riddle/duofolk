@@ -11,7 +11,7 @@
     <revision>0.0.1-SNAPSHOT</revision>
     <java.version>25</java.version>
     <maven.compiler.release>25</maven.compiler.release>
-    <spring-boot.version>4.1.0</spring-boot.version>
+    <spring-boot.version>4.2.0</spring-boot.version>
     <spring-cloud.version>2025.1.4</spring-cloud.version>
     <testcontainers.version>1.21.3</testcontainers.version>
     <maven-enforcer.version>3.6.1</maven-enforcer.version>
