@@ -40,7 +40,7 @@ RUN --mount=type=secret,id=connector_signing_key,required=true \
       --keys /keys/public.json --private-key /run/secrets/connector_signing_key --out /out/connector \
     && mv /out/connector/version web/dist/version
 
-FROM nginxinc/nginx-unprivileged:1.28-alpine@sha256:7377697a821c131a924a7105fafbe7414db4e9fcc77a6f08f776f33f141ec3f8
+FROM nginxinc/nginx-unprivileged:1.31-alpine@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e
 ARG VERSION
 LABEL org.opencontainers.image.title="duofolk-web" org.opencontainers.image.version=$VERSION
 # The entrypoint renders the runtime configuration with Node before nginx starts.
