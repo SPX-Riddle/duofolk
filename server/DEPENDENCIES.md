@@ -44,5 +44,12 @@ Classpath/Universal FOSS exception variants required by the selected dependency
 stack. Dual-licensed Logback uses its EPL alternative. This is an explicit
 repository dependency policy; it does not silently accept arbitrary GPL/AGPL.
 
-CI scans the server dependencies with osv-scanner and fails on known advisories. Maven enforcer also rejects a second
-Jackson core/databind stack and checks dependency convergence and Java 25.
+CI exports the complete dependency tree of each Maven reactor module after verification,
+including compile, runtime, provided, system and test scopes. `security/sbom.mjs` combines
+those resolved trees into `target/security.bom.cdx.json`; it fails if a module inventory
+is missing or malformed, or a version is unresolved. OSV-Scanner 2.7.1 scans that SBOM
+without trying to resolve this project's unpublished internal modules through a public
+registry. The scanner binary is SHA-256 verified, and scan failures or known advisories
+fail CI. The SBOM, module inventories and scan report are uploaded with test reports.
+Maven enforcer also rejects a second Jackson core/databind stack and checks dependency
+convergence and Java 25.
