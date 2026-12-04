@@ -1,23 +1,19 @@
 package com.duofolk.chat.messaging;
 
 import com.duofolk.common.test.AccessCounter;
+import com.duofolk.common.test.RedisRounds;
 import com.duofolk.common.test.TestRedis;
-import io.lettuce.core.event.command.CommandFailedEvent;
-import io.lettuce.core.event.command.CommandListener;
-import io.lettuce.core.event.command.CommandStartedEvent;
-import io.lettuce.core.event.command.CommandSucceededEvent;
-
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Counts serial Valkey round trips: a command that starts while another is still waiting for its answer travels
- * with it, so only a command sent while none is outstanding begins a new round trip. MySQL round trips come from
+ * Counts serial Valkey dependencies, independent of response timing. MySQL round trips come from
  * {@link MysqlRounds} where the fixture installs it, otherwise each statement counts as one.
  */
-final class ValkeyRounds implements CommandListener {
-    private final AtomicInteger outstanding = new AtomicInteger();
-    private final AtomicLong rounds = new AtomicLong();
+final class ValkeyRounds {
+    private final RedisRounds rounds;
+
+    private ValkeyRounds(RedisRounds rounds) {
+        this.rounds = rounds;
+    }
 
     /**
      * What one step sent: the counted accesses, the serial Valkey round trips among them and the MySQL requests
@@ -43,13 +39,11 @@ final class ValkeyRounds implements CommandListener {
     }
 
     static ValkeyRounds on(TestRedis redis) {
-        var listener = new ValkeyRounds();
-        redis.factory().getRequiredNativeClient().addListener(listener);
-        return listener;
+        return new ValkeyRounds(redis.rounds());
     }
 
     long count() {
-        return rounds.get();
+        return rounds.count();
     }
 
     Cost measure(AccessCounter counter, AccessCounter.Action action) throws Exception {
@@ -58,22 +52,5 @@ final class ValkeyRounds implements CommandListener {
         var counts = counter.during(action);
         long requests = MysqlRounds.count() - sent;
         return new Cost(counts, count() - before, requests == 0 ? counts.mysql() : requests);
-    }
-
-    @Override
-    public void commandStarted(CommandStartedEvent event) {
-        if (outstanding.getAndIncrement() == 0) {
-            rounds.incrementAndGet();
-        }
-    }
-
-    @Override
-    public void commandSucceeded(CommandSucceededEvent event) {
-        outstanding.decrementAndGet();
-    }
-
-    @Override
-    public void commandFailed(CommandFailedEvent event) {
-        outstanding.decrementAndGet();
     }
 }
