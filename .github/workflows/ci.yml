@@ -7,6 +7,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: '21 18 * * *'
 
 permissions:
   contents: read
@@ -25,6 +27,7 @@ jobs:
       web: ${{ steps.filter.outputs.web }}
       connector: ${{ steps.filter.outputs.connector }}
       deployment: ${{ steps.filter.outputs.deployment }}
+      e2e: ${{ steps.filter.outputs.e2e }}
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -61,6 +64,7 @@ jobs:
           match 'web/' web
           match 'connector/' connector
           match 'deploy/|server/|web/|connector/|skill/|\.hadolint\.yaml' deployment
+          match 'deploy/selfhost/|server/|web/' e2e
 
   leak-guard:
     runs-on: ubuntu-latest
@@ -286,6 +290,39 @@ jobs:
           path: deploy/selfhost/test-results
           retention-days: 7
 
+  web-e2e:
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 11.25.0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: pnpm, cache-dependency-path: web/pnpm-lock.yaml }
+      - run: pnpm -C web install --frozen-lockfile
+      - run: pnpm -C web exec playwright install --with-deps chromium
+      - name: Browser tests against an isolated self-hosted stack
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          # Pull requests and pushes run the core slice; scheduled and manual runs run everything.
+          case "$EVENT" in
+            schedule | workflow_dispatch) web/e2e/run.sh ;;
+            *) web/e2e/run.sh --grep @core ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-browser-results
+          path: |
+            web/test-results/results.json
+            web/test-results/**/*.png
+            web/test-results/**/*.webm
+            web/test-results/services.log
+          retention-days: 7
+
   ci-ok:
     needs:
       - changes
@@ -298,6 +335,7 @@ jobs:
       - installer-fixture
       - installers
       - selfhost
+      - web-e2e
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

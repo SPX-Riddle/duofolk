@@ -11,6 +11,7 @@
     "lint": "eslint .",
     "format:check": "prettier --check .",
     "test": "vitest run && knip",
+    "test:e2e": "pnpm build && playwright test",
     "test:watch": "vitest",
     "knip": "knip"
   },

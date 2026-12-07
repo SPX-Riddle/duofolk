@@ -1,0 +1,33 @@
+# Test controls for the self-hosted stack, used with compose.yaml by web/e2e/run.sh. Paths are
+# relative to deploy/selfhost. Management ports are published on 127.0.0.1 for the tests, and
+# host.docker.internal is mapped for Linux (Docker Desktop provides it).
+x-host: &host
+  extra_hosts: ['host.docker.internal:host-gateway']
+services:
+  gateway:
+    <<: *host
+    ports: ['127.0.0.1:18080:18080']
+    environment:
+      # The gateway is also reached directly, without nginx.
+      TRUSTED_PROXY_IPS: ''
+  user:
+    <<: *host
+    ports: ['127.0.0.1:18081:18080']
+    environment:
+      HUMAN_VERIFICATION: ${HUMAN_VERIFICATION:-arithmetic}
+      RATE_LIMIT_AUTHENTICATED: ${RATE_LIMIT_AUTHENTICATED:-300}
+      RATE_LIMIT_CHALLENGE_IP: ${RATE_LIMIT_CHALLENGE_IP:-60}
+      RATE_LIMIT_EMAIL_IP: ${RATE_LIMIT_EMAIL_IP:-20}
+      RATE_LIMIT_FRIEND_REQUEST: ${RATE_LIMIT_FRIEND_REQUEST:-10}
+      RATE_LIMIT_LOGIN_IP: ${RATE_LIMIT_LOGIN_IP:-50}
+      RATE_LIMIT_ONBOARD_IP: ${RATE_LIMIT_ONBOARD_IP:-10}
+      RATE_LIMIT_REGISTER_IP: ${RATE_LIMIT_REGISTER_IP:-10}
+      RATE_LIMIT_WS_TICKET: ${RATE_LIMIT_WS_TICKET:-20}
+  chat:
+    <<: *host
+    ports: ['127.0.0.1:18082:18080']
+  admin:
+    <<: *host
+    ports: ['127.0.0.1:18083:18080']
+  ingress:
+    <<: *host
