@@ -44,7 +44,24 @@ go -C connector test -race -tags duofolk_fake ./...
 go -C connector run ./tools/licenses
 go -C connector run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.6.2 run ./...
 go -C connector run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.6.2 run --build-tags duofolk_fake ./...
+
+# Deployment scripts and the self-hosted stack (Docker)
+node --test web/docker/*.test.mjs deploy/selfhost/tests/*.test.mjs
+deploy/selfhost/tests/selfhost.sh
+
+# Browser tests against the self-hosted stack (Docker, Playwright Chromium)
+web/e2e/run.sh --grep @core
 ```
+
+`deploy/selfhost/README.md` and `web/README.md` describe the stack and browser tests in detail.
+
+## Pull requests
+
+- Every change, including maintainers' own, reaches `main` through a pull request. Direct pushes and force pushes to `main` are rejected.
+- The `ci-ok` check must pass. It summarizes the `ci` workflow, which runs the jobs for the components a pull request touches, the secret and private-value scan, and CodeQL.
+- Pull requests are squash-merged, so the title becomes the commit message on `main`: write it as a Conventional Commit.
+- CI runs on a first-time contributor's pull request only after a maintainer approves it.
+- Resolve every review conversation before merging.
 
 ## License
 

@@ -42,6 +42,35 @@ corepack pnpm test
 `pnpm test` also checks locale keys and placeholders, production dependency licenses and,
 after `pnpm build`, the production bundle.
 
+## Browser tests
+
+The Playwright suite in `e2e/` drives the real stack: public APIs, cookies, WebSockets, MySQL,
+Valkey, RocketMQ, Elasticsearch and object storage. Run it from the repository root:
+
+```sh
+corepack pnpm -C web install --frozen-lockfile
+corepack pnpm -C web exec playwright install chromium
+web/e2e/run.sh
+# Only the authentication and private-chat slice that pull requests run:
+web/e2e/run.sh --grep @core
+```
+
+The runner builds the self-hosted stack from source with the test controls in
+`deploy/selfhost/tests/test.yaml`, in its own Compose project, state directory and volumes, and
+removes them afterwards. It publishes the gateway on port 8080 and the management ports
+18080–18083 on loopback, so stop anything else using them first, and do not run two copies at
+once. Use `PLAYWRIGHT_CHANNEL=chrome` to run with an installed Chrome instead of Playwright
+Chromium.
+
+Each run generates a random initial administrator password for its instance, and the
+administrator test changes it. On a host that cannot run Elasticsearch, set
+`DUOFOLK_ACCEPTANCE_WITHOUT_SEARCH=1`: the runner then does not wait for it and the steps that
+search for users are skipped, so the run is not a complete acceptance.
+
+Pull request CI runs `@core`; the nightly run executes the complete suite. Reports,
+screenshots and redacted service logs are written to the ignored `test-results/`; failure
+traces can contain short-lived test credentials, so treat them as private diagnostics.
+
 ## Contracts and deployment boundary
 
 `src/shared/protocol/` holds the wire types, protocol constants and the runtime checks of
