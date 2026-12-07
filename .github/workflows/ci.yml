@@ -62,6 +62,32 @@ jobs:
           match 'connector/' connector
           match 'deploy/|server/|web/|connector/|skill/|\.hadolint\.yaml' deployment
 
+  leak-guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Reject private addresses, local paths and maintainer-only files
+        run: node .github/scripts/leak-guard.mjs
+      - name: Install the pinned secret scanner
+        run: |
+          curl --fail --silent --show-error --location --retry 3 \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz \
+            --output "${RUNNER_TEMP}/gitleaks.tar.gz"
+          printf '%s  %s\n' '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb' "${RUNNER_TEMP}/gitleaks.tar.gz" | sha256sum --check
+          tar -xzf "${RUNNER_TEMP}/gitleaks.tar.gz" -C "${RUNNER_TEMP}" gitleaks
+      - name: Scan the tree and this change's commits for secrets
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          "${RUNNER_TEMP}/gitleaks" dir . --config .gitleaks.toml --redact
+          if [ -n "$PR_BASE" ]; then
+            "${RUNNER_TEMP}/gitleaks" git . --config .gitleaks.toml --redact --log-opts="$(git merge-base "$PR_BASE" HEAD)..HEAD"
+          fi
+
   protocol:
     needs: changes
     if: needs.changes.outputs.protocol == 'true'
@@ -180,7 +206,7 @@ jobs:
         with: { node-version: 24 }
       - uses: actions/setup-go@v5
         with: { go-version-file: connector/go.mod, cache-dependency-path: connector/go.sum }
-      - run: node --test web/docker/*.test.mjs
+      - run: node --test web/docker/*.test.mjs deploy/selfhost/tests/*.test.mjs
       - run: go -C connector test ./tools/release
       - name: Check shell scripts
         run: git ls-files '*.sh' | xargs shellcheck --severity=warning
@@ -197,7 +223,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Build the web image with a disposable instance key and verify connector downloads
+      - name: Build the web image with a disposable instance key and export its connector downloads
         run: |
           state="$RUNNER_TEMP/state"
           mkdir -p "$state"
@@ -207,9 +233,71 @@ jobs:
             --build-context keys="$state/.secrets/connector-keys" \
             --secret id=connector_signing_key,src="$state/.secrets/connector-signing.key" \
             -t duofolk-web:ci .
+          mkdir -p "$RUNNER_TEMP/fixture"
+          docker cp "$(docker create duofolk-web:ci)":/opt/web/connector "$RUNNER_TEMP/fixture/artifacts"
+          cp "$state/.secrets/connector-keys/public.json" "$RUNNER_TEMP/fixture/public.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-fixture
+          path: ${{ runner.temp }}/fixture
+          retention-days: 1
+
+  installers:
+    needs: installer-fixture
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/setup-python@v5
+        if: runner.os != 'Windows'
+        with: { python-version: '3.12' }
+      - uses: actions/download-artifact@v4
+        with: { name: installer-fixture, path: fixture }
+      - name: Verify the signed installation and reject tampering
+        run: node deploy/selfhost/tests/installer-smoke.mjs --artifacts fixture/artifacts --keys fixture/public.json
+
+  selfhost:
+    needs: changes
+    if: needs.changes.outputs.deployment == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/setup-go@v5
+        with: { go-version-file: connector/go.mod, cache-dependency-path: connector/go.sum }
+      - uses: pnpm/action-setup@v4
+        with: { version: 11.25.0 }
+      - run: pnpm -C web install --frozen-lockfile
+      - run: pnpm -C web exec playwright install --with-deps chromium
+      - name: Build and verify the self-hosted stack in an isolated project
+        run: deploy/selfhost/tests/selfhost.sh --faults
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: selfhost-acceptance
+          path: deploy/selfhost/test-results
+          retention-days: 7
 
   ci-ok:
-    needs: [changes, protocol, server, web, connector, deployment-scripts, installer-fixture]
+    needs:
+      - changes
+      - leak-guard
+      - protocol
+      - server
+      - web
+      - connector
+      - deployment-scripts
+      - installer-fixture
+      - installers
+      - selfhost
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

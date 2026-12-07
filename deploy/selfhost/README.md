@@ -328,3 +328,29 @@ return a temporary-unavailable response instead of silently dropping sessions.
 | `nginx/` | Ingress configuration |
 | `rocketmq/` | Broker, proxy, ACL and topic initialization |
 | `seaweedfs/` | Object-store initialization and health checks |
+| `tests/` | Script checks and the isolated end-to-end acceptance of this stack |
+
+## Testing this stack
+
+Script checks run without Docker services:
+
+```sh
+node --test deploy/selfhost/tests/*.test.mjs
+```
+
+`deploy/selfhost/tests/selfhost.sh` builds the stack from source in its own Compose project, state
+directory and volumes, runs account, chat, attachment, connector and administration checks
+against it, then removes everything it created. It needs Docker, Node.js 24, Go and the web
+dependencies with Playwright Chromium:
+
+```sh
+corepack pnpm -C web install --frozen-lockfile
+corepack pnpm -C web exec playwright install chromium
+deploy/selfhost/tests/selfhost.sh            # add --faults or --restart-stack for recovery checks
+```
+
+Results and redacted service logs are written to `deploy/selfhost/test-results/`. Set
+`DUOFOLK_ACCEPTANCE_WITHOUT_SEARCH=1` on a host that cannot run Elasticsearch, and
+`MAVEN_MIRROR`, `GOPROXY` or `NPM_CONFIG_REGISTRY` when the default package registries are
+unreachable. The default ports are 18880 and 18443; override them with `HTTP_PORT` and
+`HTTPS_PORT`.

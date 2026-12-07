@@ -1,0 +1,18 @@
+# The isolated self-hosted acceptance stack reaches published host ports through this name.
+# Docker Desktop provides it automatically; Docker Engine needs an explicit host-gateway mapping.
+x-host: &host
+  extra_hosts: ['host.docker.internal:host-gateway']
+
+services:
+  gateway:
+    <<: *host
+  user:
+    <<: *host
+  chat:
+    <<: *host
+  admin:
+    <<: *host
+  web:
+    <<: *host
+  ingress:
+    <<: *host

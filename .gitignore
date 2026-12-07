@@ -39,3 +39,6 @@ dist/
 # Deployment state: generated secrets and certificates
 /deploy/selfhost/.secrets/
 /deploy/selfhost/certs/
+
+# Self-hosted acceptance results
+/deploy/selfhost/test-results/
