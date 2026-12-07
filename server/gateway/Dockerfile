@@ -7,7 +7,7 @@ COPY . .
 ARG VERSION=0.0.1-SNAPSHOT
 # MAVEN_MIRROR replaces Maven Central (dependencies and the Maven distribution) when it is unreachable.
 ARG MAVEN_MIRROR=
-RUN --mount=type=cache,target=/root/.m2 \
+RUN --mount=type=cache,target=/root/.m2,sharing=locked \
     if [ -n "$MAVEN_MIRROR" ]; then \
       export MVNW_REPOURL="${MAVEN_MIRROR%/}"; \
       printf '<settings><mirrors><mirror><id>mirror</id><mirrorOf>*</mirrorOf><url>%s</url></mirror></mirrors></settings>' "$MAVEN_MIRROR" > /tmp/settings.xml; \
