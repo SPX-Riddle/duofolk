@@ -47,6 +47,9 @@ CERT
   export DUOFOLK_TEST_CA="$state/certs/fullchain.pem"
 fi
 compose() { docker compose -p "$project" --env-file "$state/.env" -f "$file" -f "$host_file" "$@"; }
+# The image build reads the instance signing key from the state directory outside the build
+# context; allow that file access instead of prompting for it.
+export BUILDX_BAKE_ENTITLEMENTS_FS="${BUILDX_BAKE_ENTITLEMENTS_FS:-0}"
 cleanup() {
   compose logs --no-color 2>/dev/null | sed -E 's/(code=)[0-9]{6}/\1[REDACTED]/g; s/(dfa_|dfc_|dft_)[A-Za-z0-9_]+/[REDACTED]/g; s/(capability|signature|ticket)=[^ &"]+/\1=[REDACTED]/g' > "$results/compose.log" || true
   compose down --volumes --remove-orphans >/dev/null 2>&1 || true
