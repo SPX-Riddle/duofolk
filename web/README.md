@@ -60,7 +60,8 @@ The runner builds the self-hosted stack from source with the test controls in
 removes them afterwards. It publishes the gateway on port 8080 and the management ports
 18080–18083 on loopback, so stop anything else using them first, and do not run two copies at
 once. Use `PLAYWRIGHT_CHANNEL=chrome` to run with an installed Chrome instead of Playwright
-Chromium.
+Chromium. Set `MAVEN_MIRROR`, `GOPROXY` or `NPM_CONFIG_REGISTRY` when the default package
+registries are unreachable.
 
 Each run generates a random initial administrator password for its instance, and the
 administrator test changes it. On a host that cannot run Elasticsearch, set

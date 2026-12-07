@@ -27,6 +27,11 @@ sed -e "s#^COMPOSE_PROJECT_NAME=.*#COMPOSE_PROJECT_NAME=$COMPOSE_PROJECT_NAME#" 
   deploy/selfhost/.env.example > "$state/.env.example"
 printf 'DUOFOLK_STATE=%s\n' "$state" >> "$state/.env.example"
 sh deploy/selfhost/prepare-env.sh "$state" >/dev/null
+# Package mirrors from the caller's environment, for networks that cannot reach the defaults.
+for mirror in MAVEN_MIRROR GOPROXY NPM_CONFIG_REGISTRY; do
+  value="${!mirror:-}"
+  if [[ -n $value ]]; then printf '%s=%s\n' "$mirror" "$value" >> "$state/.env"; fi
+done
 cleanup() {
   cd "$repo_root"
   mkdir -p web/test-results
