@@ -1,0 +1,224 @@
+name: ci
+
+# Every pull request runs this workflow, so `ci-ok` can be the single required check. Jobs for
+# untouched components are skipped, which GitHub counts as passing.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      protocol: ${{ steps.filter.outputs.protocol }}
+      server: ${{ steps.filter.outputs.server }}
+      web: ${{ steps.filter.outputs.web }}
+      connector: ${{ steps.filter.outputs.connector }}
+      deployment: ${{ steps.filter.outputs.deployment }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - id: filter
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          all=false
+          case "$EVENT" in
+            pull_request) base=$(git merge-base "$PR_BASE" HEAD) ;;
+            push) base=$PUSH_BEFORE ;;
+            *) all=true ;;
+          esac
+          if [ "$all" = false ] && { [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; }; then
+            all=true
+          fi
+          if [ "$all" = true ]; then
+            changed=''
+          else
+            changed=$(git diff --name-only "$base" HEAD)
+          fi
+          printf '%s\n' "$changed"
+          match() {
+            if [ "$all" = true ] || printf '%s\n' "$changed" | grep -Eq "^(\.github/workflows/ci\.yml|$1)"; then
+              echo "$2=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "$2=false" >> "$GITHUB_OUTPUT"
+            fi
+          }
+          match 'protocol/' protocol
+          match 'server/|deploy/' server
+          match 'web/' web
+          match 'connector/' connector
+          match 'deploy/|server/|web/|connector/|skill/|\.hadolint\.yaml' deployment
+
+  protocol:
+    needs: changes
+    if: needs.changes.outputs.protocol == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults: { run: { working-directory: protocol } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 11.25.0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: pnpm, cache-dependency-path: protocol/pnpm-lock.yaml }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm validate
+
+  server:
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '25', cache: maven }
+      - uses: actions/setup-node@v4
+        with: { node-version: '24' }
+      - run: node --test server/security/sbom.test.mjs
+      # Formatting (Spotless), Checkstyle, SpotBugs, unit and Testcontainers integration tests,
+      # dependency convergence and the license allowlist.
+      - name: Verify server and export resolved dependencies
+        run: |
+          ./server/mvnw -B -ntp -f server/pom.xml verify org.apache.maven.plugins:maven-dependency-plugin:3.9.0:tree \
+            -DoutputType=json -DoutputFile=target/security-dependencies.json
+      - name: Generate the complete reactor SBOM
+        run: node server/security/sbom.mjs
+      - name: Install the pinned vulnerability scanner
+        run: |
+          curl --fail --silent --show-error --location --retry 3 \
+            https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64 \
+            --output "${RUNNER_TEMP}/osv-scanner"
+          printf '%s  %s\n' 'fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8' "${RUNNER_TEMP}/osv-scanner" | sha256sum --check
+          chmod 755 "${RUNNER_TEMP}/osv-scanner"
+      - name: Scan server dependencies for known vulnerabilities
+        run: |
+          "${RUNNER_TEMP}/osv-scanner" scan source --lockfile server/target/security.bom.cdx.json \
+            --format json --output-file server/target/security-osv.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: server-verification
+          path: |
+            server/target/security.bom.cdx.json
+            server/target/security-osv.json
+            server/**/target/security-dependencies.json
+            server/**/target/surefire-reports/
+            server/**/target/failsafe-reports/
+            server/**/target/generated-sources/license/THIRD-PARTY.txt
+
+  web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults: { run: { working-directory: web } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 11.25.0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: pnpm, cache-dependency-path: web/pnpm-lock.yaml }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm format:check
+      - run: pnpm build
+      # Unit tests, locale and license checks, and checks of the production bundle built above.
+      - run: pnpm test
+
+  connector:
+    needs: changes
+    if: needs.changes.outputs.connector == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults: { run: { working-directory: connector } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: '1.25', cache-dependency-path: connector/go.sum }
+      - run: go mod download all
+      - run: go run ./tools/licenses
+      # Linters and formatters are configured in connector/.golangci.yml.
+      - run: go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.6.2 run ./...
+      - run: go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.6.2 run --build-tags duofolk_fake ./...
+      - run: go vet ./...
+      - run: go vet -tags duofolk_fake ./...
+      - run: go test -race ./...
+      - run: go test -race -tags duofolk_fake ./...
+      - name: Verify real launchd install, restart and uninstall
+        if: runner.os == 'macOS'
+        run: |
+          go build -o "$RUNNER_TEMP/duofolk-service-test" ./cmd/duofolk
+          DUOFOLK_TEST_SERVICE_BINARY="$RUNNER_TEMP/duofolk-service-test" go test ./internal/service -run TestLaunchAgentRealLifecycle -count=1
+
+  deployment-scripts:
+    needs: changes
+    if: needs.changes.outputs.deployment == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/setup-go@v5
+        with: { go-version-file: connector/go.mod, cache-dependency-path: connector/go.sum }
+      - run: node --test web/docker/*.test.mjs
+      - run: go -C connector test ./tools/release
+      - name: Check shell scripts
+        run: git ls-files '*.sh' | xargs shellcheck --severity=warning
+      - name: Check Dockerfiles
+        run: |
+          for file in $(git ls-files '*Dockerfile'); do
+            docker run --rm -i -v "$PWD/.hadolint.yaml:/.config/hadolint.yaml:ro" hadolint/hadolint:v2.12.0 < "$file"
+          done
+
+  installer-fixture:
+    needs: changes
+    if: needs.changes.outputs.deployment == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the web image with a disposable instance key and verify connector downloads
+        run: |
+          state="$RUNNER_TEMP/state"
+          mkdir -p "$state"
+          cp deploy/selfhost/.env.example "$state/.env.example"
+          sh deploy/selfhost/prepare-env.sh "$state"
+          docker build -f web/Dockerfile --build-arg VERSION=0.0.1 \
+            --build-context keys="$state/.secrets/connector-keys" \
+            --secret id=connector_signing_key,src="$state/.secrets/connector-signing.key" \
+            -t duofolk-web:ci .
+
+  ci-ok:
+    needs: [changes, protocol, server, web, connector, deployment-scripts, installer-fixture]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every job to pass or be skipped
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do
+            case "$result" in success|skipped) ;; *) exit 1 ;; esac
+          done

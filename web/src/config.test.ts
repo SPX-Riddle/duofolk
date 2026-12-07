@@ -10,6 +10,11 @@ describe('deployment configuration', () => {
     'rejects malformed prefix %s',
     (path) => expect(() => normalizeBasePath(path)).toThrow(),
   );
+  it('rejects a long malformed prefix in linear time', () => {
+    const started = performance.now();
+    expect(() => normalizeBasePath('/' + 'a'.repeat(50_000) + '!')).toThrow();
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
   it('fails closed for cross-origin API and invalid limits', () => {
     expect(() => readConfig({ apiBaseUrl: 'https://evil.example' })).toThrow();
     expect(() => validateLimits({ ...config.limits, maxTextCodePoints: 16001 })).toThrow();

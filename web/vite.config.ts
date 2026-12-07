@@ -35,7 +35,7 @@ export default defineConfig(({ command }) => {
     return value;
   };
   const basePath = setting('DUOFOLK_BASE_PATH').replace(/\/$/, '');
-  if (basePath && !/^\/(?:[a-zA-Z0-9_-]+\/?)+$/.test(basePath))
+  if (basePath && !/^(?:\/[a-zA-Z0-9_-]+)+\/?$/.test(basePath))
     throw new Error('Invalid DUOFOLK_BASE_PATH');
   const target = new URL(setting('DUOFOLK_GATEWAY_URL'));
   const backendPrefix = target.pathname.replace(/\/$/, '');

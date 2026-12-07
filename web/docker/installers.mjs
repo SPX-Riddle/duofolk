@@ -18,7 +18,7 @@ export function instanceURL(value) {
     url.search ||
     url.hash ||
     !/^[a-zA-Z0-9.:[\]-]+$/.test(url.host) ||
-    (url.pathname !== '/' && !/^\/(?:[a-zA-Z0-9_-]+\/?)+$/.test(url.pathname))
+    (url.pathname !== '/' && !/^(?:\/[a-zA-Z0-9_-]+)+\/?$/.test(url.pathname))
   ) {
     throw new Error(
       'PUBLIC_BASE_URL must have a plain hostname and path, without credentials, query or fragment',
