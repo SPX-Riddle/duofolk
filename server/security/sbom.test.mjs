@@ -108,7 +108,7 @@ test('rejects absent, duplicate or unsafe reactor declarations', async t => {
 });
 
 test('CI scans only the resolved SBOM with a pinned and checksum-verified scanner', async () => {
-  const workflow = await readFile(new URL('../../.github/workflows/server.yml', import.meta.url), 'utf8');
+  const workflow = await readFile(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
   assert.match(workflow, /maven-dependency-plugin:3\.9\.0:tree/);
   assert.match(workflow, /-DoutputType=json -DoutputFile=target\/security-dependencies\.json/);
   assert.match(workflow, /node --test server\/security\/sbom\.test\.mjs/);

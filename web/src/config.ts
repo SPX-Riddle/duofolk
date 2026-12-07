@@ -19,7 +19,7 @@ declare global {
 }
 export function normalizeBasePath(value: string): string {
   if (!value || value === '/') return '';
-  if (!/^\/(?:[a-zA-Z0-9_-]+\/?)+$/.test(value)) throw new Error('Invalid deployment base path');
+  if (!/^(?:\/[a-zA-Z0-9_-]+)+\/?$/.test(value)) throw new Error('Invalid deployment base path');
   return value.replace(/\/$/, '');
 }
 export function validTimeZone(zone: string): boolean {
