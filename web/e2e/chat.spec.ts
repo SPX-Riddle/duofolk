@@ -43,6 +43,9 @@ for (const mobile of [false, true]) {
       await send(alice.page, text);
       await expect(bob.page.locator('.message').filter({ hasText: text })).toHaveCount(1);
       await expect(alice.page.locator('.message').filter({ hasText: text })).toHaveCount(1);
+      // Both viewport runs share the room, so count the cards rather than expecting a single one.
+      const notes = bob.page.locator('.attachment').filter({ hasText: 'browser-note.txt' });
+      const notesBefore = await notes.count();
       await alice.page.getByLabel('Attach files', { exact: true }).setInputFiles({
         name: 'browser-note.txt',
         mimeType: 'text/plain',
@@ -50,7 +53,7 @@ for (const mobile of [false, true]) {
       });
       await expect(alice.page.getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
       await alice.page.getByRole('button', { name: 'Send', exact: true }).click();
-      await expect(bob.page.getByText('browser-note.txt', { exact: false })).toBeVisible();
+      await expect(notes).toHaveCount(notesBefore + 1);
       const downloading = bob.page.waitForEvent('download');
       await bob.page
         .locator('.attachment')
