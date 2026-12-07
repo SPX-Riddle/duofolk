@@ -86,13 +86,16 @@ for (const mobile of [false, true]) {
         .filter({ has: alice.page.getByText(text, { exact: true }) })
         .getByRole('button', { name: 'Message actions', exact: true })
         .dispatchEvent('click');
+      const recalls = bob.page.getByRole('note').filter({ hasText: 'recalled a message' });
+      const recalledBefore = await recalls.count();
       await alice.page.getByRole('button', { name: 'More', exact: true }).click();
       await alice.page.getByRole('button', { name: 'Recall', exact: true }).click();
       await alice.page
         .getByRole('dialog')
         .getByRole('button', { name: 'Recall', exact: true })
         .click();
-      await expect(bob.page.getByText('Message recalled', { exact: true }).first()).toBeVisible();
+      // The recalled message stays in the timeline as an event naming its author.
+      await expect(recalls).toHaveCount(recalledBefore + 1);
       const target = bob.page.locator('.message').filter({ hasText: 'offline ' + text });
       await target
         .getByRole('button', { name: 'Message actions', exact: true })
