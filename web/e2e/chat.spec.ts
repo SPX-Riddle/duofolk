@@ -123,7 +123,7 @@ for (const mobile of [false, true]) {
     }
   });
 }
-test('@core lost acknowledgement uses the same request and upgrade notice preserves draft', async () => {
+test('@core lost acknowledgement uses the same request and a new version reloads the page', async () => {
   const user = sharedAlice;
   const direct = await api<{ id: string }>(
     user.context,
@@ -164,10 +164,14 @@ test('@core lost acknowledgement uses the same request and upgrade notice preser
     });
     const text = 'one-intent-' + randomUUID();
     await send(page, text);
+    // Reconnecting after the lost receipt fetches config.js, sees the new version and reloads
+    // the page at once, discarding unsent input.
+    const reloaded = page.waitForEvent('framenavigated', (frame) => frame === page.mainFrame());
     await page
       .getByRole('textbox', { name: 'Message', exact: true })
-      .fill('draft retained across upgrade');
+      .fill('draft discarded by the upgrade');
     await expect.poll(() => dropped).toBe(true);
+    await reloaded;
     // The receipt was lost, but the sender's own messageCreated event carries the same
     // clientRequestId and confirms the send; the page must not reissue the request.
     await expect
@@ -175,10 +179,24 @@ test('@core lost acknowledgement uses the same request and upgrade notice preser
       .toBe(1);
     await expect.poll(() => sent.length).toBe(1);
     expect(new Set(sent).size).toBe(1);
-    await expect(page.getByRole('textbox', { name: 'Message', exact: true })).toHaveValue(
-      'draft retained across upgrade',
-    );
-    await expect(page.getByRole('button', { name: 'Refresh page', exact: true })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Message', exact: true })).toHaveValue('');
+    // Another release within a minute of that reload shows the notice instead of reloading again.
+    await page.unroute('**/config.js');
+    await page.route('**/config.js', async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({
+        response,
+        body: (await response.text()).replace(
+          '"version":"development"',
+          '"version":"acceptance-next"',
+        ),
+      });
+    });
+    await page.context().setOffline(true);
+    await page.context().setOffline(false);
+    await expect(page.getByRole('button', { name: 'Refresh page', exact: true })).toBeVisible({
+      timeout: 30000,
+    });
   } finally {
     await page.close();
   }
