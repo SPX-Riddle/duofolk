@@ -1,0 +1,17 @@
+[extend]
+useDefault = true
+
+# Verified false positives: synthetic fixtures and Docker Compose variable syntax.
+[[allowlists]]
+description = "Synthetic test and example values and Docker Compose placeholders"
+condition = "AND"
+paths = [
+  '''protocol/examples/http/v1/auth/email-codes\.json$''',
+  '''deploy/selfhost/compose\.yaml$''',
+  '''server/common/src/test/java/com/duofolk/common/web/HttpObservabilityTest\.java$''',
+]
+regexes = [
+  '''Qm9ndXNDaGFsbGVuZ2Ux\.38''',
+  '''elastic:\$\$ELASTIC_PASSWORD''',
+  '''test-secret-012345678901234567890123''',
+]
