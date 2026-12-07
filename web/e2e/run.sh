@@ -18,10 +18,12 @@ export BUILDX_BAKE_ENTITLEMENTS_FS="${BUILDX_BAKE_ENTITLEMENTS_FS:-0}"
 without_search="${DUOFOLK_ACCEPTANCE_WITHOUT_SEARCH:-0}"
 DUOFOLK_E2E_ADMIN_PASSWORD="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
 export DUOFOLK_E2E_ADMIN_PASSWORD
-# The Vite servers started by Playwright proxy to the gateway on localhost:8080.
+# The Vite servers started by Playwright proxy to the gateway on localhost:8080. Containers reach
+# the published middleware ports through the Docker host gateway, so they cannot bind only to
+# loopback; the management ports in test.yaml stay on loopback.
 sed -e "s#^COMPOSE_PROJECT_NAME=.*#COMPOSE_PROJECT_NAME=$COMPOSE_PROJECT_NAME#" \
   -e 's#^PUBLIC_BASE_URL=.*#PUBLIC_BASE_URL=http://localhost:8080#' \
-  -e 's#^BIND_ADDRESS=.*#BIND_ADDRESS=127.0.0.1#' -e 's#^HOST_ADDRESS=.*#HOST_ADDRESS=host.docker.internal#' \
+  -e 's#^BIND_ADDRESS=.*#BIND_ADDRESS=0.0.0.0#' -e 's#^HOST_ADDRESS=.*#HOST_ADDRESS=host.docker.internal#' \
   -e 's#^DOCKER_SUBNET=.*#DOCKER_SUBNET=172.28.0.0/24#' -e 's#^DOCKER_GATEWAY=.*#DOCKER_GATEWAY=172.28.0.1#' \
   -e "s#^ADMIN_INITIAL_PASSWORD=.*#ADMIN_INITIAL_PASSWORD=$DUOFOLK_E2E_ADMIN_PASSWORD#" \
   deploy/selfhost/.env.example > "$state/.env.example"
@@ -41,10 +43,17 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM
+# Package registries rate-limit shared CI addresses; retry the image build before giving up.
+for attempt in 1 2 3; do
+  docker compose build && break
+  if [[ $attempt == 3 ]]; then exit 1; fi
+  echo "Image build failed (attempt $attempt of 3); retrying in 30 seconds" >&2
+  sleep 30
+done
 if [[ $without_search == 1 ]]; then
   echo "DUOFOLK_ACCEPTANCE_WITHOUT_SEARCH=1: not waiting for Elasticsearch; search checks are skipped" >&2
   # compose `--wait` would also wait for Elasticsearch; poll the services' readiness instead.
-  docker compose up -d --build
+  docker compose up -d
   deadline=$((SECONDS + 600))
   until [[ $(curl -sf http://127.0.0.1:18080/actuator/health/readiness >/dev/null; echo $?)$(
       curl -sf http://127.0.0.1:18081/actuator/health/readiness >/dev/null; echo $?)$(
@@ -56,7 +65,7 @@ if [[ $without_search == 1 ]]; then
     fi
     sleep 3
   done
-elif ! docker compose up -d --build --wait --wait-timeout 600; then
+elif ! docker compose up -d --wait --wait-timeout 600; then
   docker compose ps --all
   search=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' \
     "$COMPOSE_PROJECT_NAME-elasticsearch-1" 2>/dev/null || echo missing)
