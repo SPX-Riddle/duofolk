@@ -233,7 +233,7 @@ jobs:
           mkdir -p "$state"
           cp deploy/selfhost/.env.example "$state/.env.example"
           sh deploy/selfhost/prepare-env.sh "$state"
-          docker build -f web/Dockerfile --build-arg VERSION=0.0.1 \
+          docker build -f web/Dockerfile --build-arg VERSION=0.1.0 \
             --build-context keys="$state/.secrets/connector-keys" \
             --secret id=connector_signing_key,src="$state/.secrets/connector-signing.key" \
             -t duofolk-web:ci .

@@ -4,7 +4,7 @@
 #   docker build -f web/Dockerfile \
 #     --build-context keys=<directory with public.json> \
 #     --secret id=connector_signing_key,src=<Ed25519 private key file> .
-ARG VERSION=0.0.1
+ARG VERSION=0.1.0
 # Package mirrors for networks that cannot reach the defaults; empty values use the defaults.
 ARG GOPROXY=
 ARG NPM_CONFIG_REGISTRY=https://registry.npmjs.org/
