@@ -9,10 +9,11 @@ const self = '.github/scripts/leak-guard.mjs';
 const privatePaths = ['AGENTS.md', 'docs/', 'deploy/dev/', 'deploy/prod/', 'deploy/tools/'];
 const privateAddress =
   /\b(?:10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2})\b/;
-// The documented Docker network of the self-hosted stack, and the one its acceptance test uses.
+// The documented Docker network of the self-hosted stack, and the ones its test runners use.
 const allowedAddresses = new Map([
   ['deploy/selfhost/.env.example', /^DOCKER_(?:SUBNET|GATEWAY)=172\.30\.0\.[01](?:\/24)?$/],
   ['deploy/selfhost/tests/selfhost.sh', /DOCKER_SUBNET=172\.29\.0\.0\/24#.*DOCKER_GATEWAY=172\.29\.0\.1#/],
+  ['web/e2e/run.sh', /DOCKER_SUBNET=172\.28\.0\.0\/24#.*DOCKER_GATEWAY=172\.28\.0\.1#/],
 ]);
 const checks = [
   ['private IPv4 address', (line, file) => privateAddress.test(line) && !allowedAddresses.get(file)?.test(line)],
