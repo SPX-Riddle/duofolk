@@ -4,6 +4,6 @@ allowBuilds:
 
 # Restrict security overrides to affected ranges so other dependency branches keep their APIs.
 overrides:
-  'cross-spawn@>=7.0.0 <7.1.0': 7.1.0
+  'cross-spawn@>=7.0.0 <7.1.1': 7.1.1
   'minimatch@>=7.0.0 <11.0.10': 11.0.10
   'ws@>=8.0.0 <8.23.0': 8.23.0
