@@ -104,7 +104,8 @@ class ReadAccessIT {
     @Test
     void searchResultsAcrossConversationsCostTheSameForTwoAndTwentyHits() throws Exception {
         try (var elastic = IntegrationContainers.elasticsearch()) {
-            var index = new MessageSearchIndex(new SearchIndexes(elastic.client()), elastic.prefix() + "message-");
+            var indexes = new SearchIndexes(elastic.client());
+            var index = new MessageSearchIndex(indexes, elastic.prefix() + "message-");
             var search = fixture.mappers.search(fixture.db, index, fixture.queries, fixture.accounts);
             for (int i = 0; i < 10; i++) {
                 long c = fixture.group("search " + i);
@@ -114,6 +115,8 @@ class ReadAccessIT {
             for (int i = 0; i < 6; i++) {
                 search.synchronize();
             }
+            // Indexed documents become searchable at the next refresh, not when the bulk request returns.
+            indexes.refresh(elastic.prefix() + "*");
 
             var two = fixture.counter.during(() -> search.search(SECOND, null, "rare", null, null, 20));
             fixture.report("search", 2, two);
