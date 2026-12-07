@@ -57,7 +57,14 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM
-compose build
+# Package registries rate-limit shared CI addresses; retry the image build before giving up.
+attempt=1
+until compose build; do
+  if [ "$attempt" -ge 3 ]; then exit 1; fi
+  echo "Image build failed (attempt $attempt of 3); retrying in 30 seconds" >&2
+  attempt=$((attempt + 1))
+  sleep 30
+done
 # Readiness is polled rather than left to `compose up --wait` so that
 # DUOFOLK_ACCEPTANCE_WITHOUT_SEARCH=1 can leave Elasticsearch out on a host that cannot run it.
 compose up -d
