@@ -56,8 +56,8 @@ jobs:
           # change selects no build or test job. skill/ is the exception: its Markdown ships
           # inside the web image and the installer tests verify it.
           code=$(printf '%s\n' "$changed" | grep -Ev '\.md$' || true)
-          code="$code
-$(printf '%s\n' "$changed" | grep -E '^skill/' || true)"
+          skill=$(printf '%s\n' "$changed" | grep -E '^skill/' || true)
+          code=$(printf '%s\n%s\n' "$code" "$skill")
           match() {
             if [ "$all" = true ] || printf '%s\n' "$code" | grep -Eq "^(\.github/workflows/ci\.yml|$1)"; then
               echo "$2=true" >> "$GITHUB_OUTPUT"
