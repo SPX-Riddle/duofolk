@@ -1,33 +1,47 @@
 # Weekly version updates for every ecosystem the project builds with. Security updates are
 # enabled for all of them and arrive as soon as an advisory is published, independently of this
 # schedule. Each pull request runs the full ci workflow for the component it touches.
+# A new major version can change behaviour or requirements, so it is upgraded deliberately
+# instead of through a weekly pull request.
 version: 2
 updates:
   - package-ecosystem: maven
     directory: /server
     schedule: { interval: weekly }
     open-pull-requests-limit: 5
+    ignore: &ignore-major
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: npm
     directory: /web
     schedule: { interval: weekly }
     open-pull-requests-limit: 5
+    ignore: *ignore-major
   - package-ecosystem: npm
     directory: /protocol
     schedule: { interval: weekly }
     open-pull-requests-limit: 5
+    ignore: *ignore-major
   - package-ecosystem: gomod
     directory: /connector
     schedule: { interval: weekly }
     open-pull-requests-limit: 5
+    ignore: *ignore-major
   - package-ecosystem: docker
     directory: /server
     schedule: { interval: weekly }
     open-pull-requests-limit: 5
+    ignore: *ignore-major
   - package-ecosystem: docker
     directory: /web
     schedule: { interval: weekly }
     open-pull-requests-limit: 5
+    ignore: *ignore-major
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
     open-pull-requests-limit: 5
+    ignore: *ignore-major
+    groups:
+      github-actions:
+        patterns: ["*"]
