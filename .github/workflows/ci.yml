@@ -52,15 +52,21 @@ jobs:
             changed=$(git diff --name-only "$base" HEAD)
           fi
           printf '%s\n' "$changed"
+          # Markdown describes the code but cannot change what it does, so a documentation-only
+          # change selects no build or test job. skill/ is the exception: its Markdown ships
+          # inside the web image and the installer tests verify it.
+          code=$(printf '%s\n' "$changed" | grep -Ev '\.md$' || true)
+          skill=$(printf '%s\n' "$changed" | grep -E '^skill/' || true)
+          code=$(printf '%s\n%s\n' "$code" "$skill")
           match() {
-            if [ "$all" = true ] || printf '%s\n' "$changed" | grep -Eq "^(\.github/workflows/ci\.yml|$1)"; then
+            if [ "$all" = true ] || printf '%s\n' "$code" | grep -Eq "^(\.github/workflows/ci\.yml|$1)"; then
               echo "$2=true" >> "$GITHUB_OUTPUT"
             else
               echo "$2=false" >> "$GITHUB_OUTPUT"
             fi
           }
           match 'protocol/' protocol
-          match 'server/|deploy/' server
+          match 'server/' server
           match 'web/' web
           match 'connector/' connector
           match 'deploy/|server/|web/|connector/|skill/|\.hadolint\.yaml' deployment
