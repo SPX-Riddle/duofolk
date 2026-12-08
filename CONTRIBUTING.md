@@ -23,14 +23,11 @@ Thank you for your interest in contributing to **duofolk**!
 - **Security vulnerabilities**: do not open a public issue. Use the private form under the
   repository's **Security** tab; see [SECURITY.md](SECURITY.md).
 
-## Finding something to work on
+## Before you start
 
-Issues labelled [`good first issue`](https://github.com/SPX-Riddle/duofolk/labels/good%20first%20issue)
-are small and self-contained; [`help wanted`](https://github.com/SPX-Riddle/duofolk/labels/help%20wanted)
-marks work the maintainers would welcome help with. Both are a good place to start.
-
-If nothing there fits, open an issue describing what you want to build before you start, so the
-approach can be agreed on while it is still cheap to change.
+Open an issue describing what you want to change before you write the code, so the approach can be
+agreed on while it is still cheap to change. A bug fix is the exception: if the cause is clear and
+the fix is small, go ahead and open the pull request directly.
 
 ## Discuss before changing
 
