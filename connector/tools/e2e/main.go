@@ -71,7 +71,7 @@ func main() {
 	defer func() {
 		stopDaemon()
 		select {
-		case <-done:
+		case _ = <-done:
 		case <-time.After(10 * time.Second):
 		}
 	}()

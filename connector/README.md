@@ -4,7 +4,7 @@ The Go connector hosts local agents and connects them to one configured duofolk 
 
 ## Build and verify
 
-Go 1.25 or newer is required. Protocol constants and wire types in `internal/protocol` are maintained by hand from the specification in `../protocol/`.
+Go 1.26 or newer is required. Protocol constants and wire types in `internal/protocol` are maintained by hand from the specification in `../protocol/`.
 
 ```sh
 go mod download all
