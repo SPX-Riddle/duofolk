@@ -23,6 +23,10 @@ linters:
         - os.Remove
         - os.RemoveAll
         - golang.org/x/sys/windows.CloseHandle
+    staticcheck:
+      # S1005 rejects `_ = <-ch`, but errcheck reports a bare `<-ch` on a channel of errors, and
+      # that assignment is how a caller states that it cannot use the result.
+      checks: ["all", "-S1005"]
     revive:
       rules:
         - name: blank-imports

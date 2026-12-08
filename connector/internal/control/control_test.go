@@ -35,7 +35,7 @@ func TestPrivateLocalRoundTripAndExclusiveListener(t *testing.T) {
 	}
 	cancel()
 	select {
-	case <-done:
+	case _ = <-done:
 	case <-time.After(3 * time.Second):
 		t.Fatal("server did not stop")
 	}

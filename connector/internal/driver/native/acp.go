@@ -636,7 +636,7 @@ func (s *acpSession) run(ctx context.Context, input driver.Input, events chan<- 
 			}
 		case <-time.After(stopConfirmWait):
 			callCancel()
-			<-completed
+			_ = <-completed
 			cause = errors.Join(cause, driver.ErrStopUnconfirmed)
 		}
 		mu.Lock()

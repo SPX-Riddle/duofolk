@@ -7,7 +7,7 @@ Thank you for your interest in contributing to **duofolk**!
 - **Protocol**: Node.js 24+ and pnpm
 - **Server**: JDK 25 and Docker (for Testcontainers integration tests)
 - **Web**: Node.js 24+ and Corepack (`pnpm`)
-- **Connector**: Go 1.25+
+- **Connector**: Go 1.26+
 
 ## Guidelines
 
@@ -69,8 +69,8 @@ corepack pnpm test
 go -C connector test -race ./...
 go -C connector test -race -tags duofolk_fake ./...
 go -C connector run ./tools/licenses
-go -C connector run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.6.2 run ./...
-go -C connector run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.6.2 run --build-tags duofolk_fake ./...
+go -C connector run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run ./...
+go -C connector run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run --build-tags duofolk_fake ./...
 
 # Deployment scripts and the self-hosted stack (Docker)
 node --test web/docker/*.test.mjs deploy/selfhost/tests/*.test.mjs

@@ -130,7 +130,7 @@ func TestResultReplaysAcrossSocketReconnectUntilAcknowledged(t *testing.T) {
 	d := &Daemon{Home: home}
 	done := make(chan error, 1)
 	go func() { done <- d.Run(ctx) }()
-	defer func() { cancel(); <-done }()
+	defer func() { cancel(); _ = <-done }()
 	peer := <-server.Connections
 	v := protocol.Turn{TurnID: "7", ContextKey: "context"}
 	v.Conversation.ID = "10"
