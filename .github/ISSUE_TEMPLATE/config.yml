@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/SPX-Riddle/duofolk/security/advisories/new
+    about: Use this private form for anything with a security impact. Do not open a public issue.

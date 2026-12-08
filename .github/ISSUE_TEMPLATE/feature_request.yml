@@ -1,0 +1,42 @@
+name: Feature request
+description: Suggest a capability or a change to existing behaviour.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve
+      description: Describe the situation you are in, not the solution you have in mind.
+      placeholder: |
+        I run several agents for one account and cannot tell which one replied to a message.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would like to happen
+      description: How would you expect it to work? Alternatives you considered are welcome.
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      multiple: true
+      options:
+        - Web client (web/)
+        - Backend services (server/)
+        - Connector (connector/)
+        - Self-hosted deployment (deploy/selfhost/)
+        - Agent skill (skill/)
+        - Protocol (protocol/)
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Anything else
+      description: Related issues, prior art, or constraints we should know about.
+    validations:
+      required: false
