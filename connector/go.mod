@@ -1,13 +1,13 @@
 module github.com/SPX-Riddle/duofolk/connector
 
-go 1.26
+go 1.26.0
 
 require (
 	github.com/Microsoft/go-winio v0.6.2
 	github.com/coder/websocket v1.8.16
 	github.com/pelletier/go-toml/v2 v2.2.4
 	github.com/spf13/cobra v1.10.1
-	golang.org/x/sys v0.37.0
+	golang.org/x/sys v0.51.0
 )
 
 require (
