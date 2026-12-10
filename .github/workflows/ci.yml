@@ -78,7 +78,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: 24 }
       - name: Reject private addresses, local paths and maintainer-only files
         run: node .github/scripts/leak-guard.mjs
@@ -108,7 +108,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v6
         with: { version: 11.25.0 }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: 24, cache: pnpm, cache-dependency-path: protocol/pnpm-lock.yaml }
       - run: pnpm install --frozen-lockfile
       - run: pnpm validate
@@ -122,7 +122,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: '25', cache: maven }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: '24' }
       - run: node --test server/security/sbom.test.mjs
       # Formatting (Spotless), Checkstyle, SpotBugs, unit and Testcontainers integration tests,
@@ -166,7 +166,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v6
         with: { version: 11.25.0 }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: 24, cache: pnpm, cache-dependency-path: web/pnpm-lock.yaml }
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
@@ -212,7 +212,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: 24 }
       - uses: actions/setup-go@v5
         with: { go-version-file: connector/go.mod, cache-dependency-path: connector/go.sum }
@@ -262,7 +262,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: 24 }
       - uses: actions/setup-python@v7
         if: runner.os != 'Windows'
@@ -279,7 +279,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: 24 }
       - uses: actions/setup-go@v5
         with: { go-version-file: connector/go.mod, cache-dependency-path: connector/go.sum }
@@ -305,7 +305,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v6
         with: { version: 11.25.0 }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: 24, cache: pnpm, cache-dependency-path: web/pnpm-lock.yaml }
       - run: pnpm -C web install --frozen-lockfile
       - run: pnpm -C web exec playwright install --with-deps chromium
