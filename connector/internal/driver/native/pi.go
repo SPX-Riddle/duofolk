@@ -23,6 +23,10 @@ type Pi struct {
 	mu       sync.Mutex
 	sessions map[string]*piSession
 	checked  startCache
+	// starting and opening run outside mu; see flight.
+	starting   *flight[driver.Info]
+	opening    map[string]*flight[*piSession]
+	generation int
 }
 type piSession struct {
 	owner             *Pi
@@ -36,60 +40,148 @@ type piSession struct {
 }
 
 // Start checks the runtime and returns its version.
-// The checks run once per Agent configuration; see driver.Driver.
+// The checks run once per Agent configuration; see driver.Driver. Concurrent turns share one check.
 func (p *Pi) Start(ctx context.Context) (driver.Info, error) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if info, ok := p.checked.get(p.Agent); ok {
-		return info, nil
+	lifecycle := -1
+	for {
+		p.mu.Lock()
+		if err := lifecycleOf(&lifecycle, p.generation); err != nil {
+			p.mu.Unlock()
+			return driver.Info{}, err
+		}
+		if info, ok := p.checked.get(p.Agent); ok {
+			p.mu.Unlock()
+			return info, nil
+		}
+		if p.reaperStop == nil {
+			p.reaperStop = make(chan struct{})
+			go p.reap(p.reaperStop)
+		}
+		call := p.starting
+		if call == nil {
+			call = newFlight[driver.Info]()
+			p.starting = call
+			opts, started := p.Options, p.generation
+			check, done := detach(ctx)
+			go func() {
+				defer done()
+				info, err := piCheck(check, opts)
+				p.mu.Lock()
+				// A check that a Stop overtook neither reports success nor fills the cache of the
+				// next lifecycle, and leaves that lifecycle's own check alone.
+				if p.generation != started {
+					info, err = driver.Info{}, errStopped
+				} else {
+					p.starting = nil
+					if err == nil {
+						p.checked.put(opts.Agent, info)
+					}
+				}
+				p.mu.Unlock()
+				call.finish(check, info, err)
+			}()
+		}
+		p.mu.Unlock()
+		info, retry, err := call.wait(ctx)
+		if !retry {
+			return info, err
+		}
 	}
-	if p.reaperStop == nil {
-		p.reaperStop = make(chan struct{})
-		go p.reap(p.reaperStop)
-	}
-	v, err := probeVersion(ctx, "pi", p.Agent.Executable)
+}
+
+func piCheck(ctx context.Context, o Options) (driver.Info, error) {
+	v, err := probeVersion(ctx, "pi", o.Agent.Executable)
 	if err != nil {
 		return driver.Info{}, err
 	}
-	model, err := piLoginCheck(ctx, p.Options)
+	model, err := piLoginCheck(ctx, o)
 	if err != nil {
 		// A login failure is reported, not cached: the user may log in between two turns.
 		return driver.Info{Version: v}, err
 	}
-	info := driver.Info{Version: v, Model: model, LoggedIn: true}
-	p.checked.put(p.Agent, info)
-	return info, nil
+	return driver.Info{Version: v, Model: model, LoggedIn: true}, nil
 }
 
-// OpenSession returns the session for key, starting the runtime process if needed.
+// OpenSession returns the session for key, starting the runtime process if needed. Processes of
+// different keys start at the same time; a second open of the same key waits for the first.
 func (p *Pi) OpenSession(ctx context.Context, key, mode string) (driver.Session, error) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	if p.sessions == nil {
-		p.sessions = map[string]*piSession{}
-	}
-	for k, s := range p.sessions {
-		if !s.busy.Load() && time.Since(time.Unix(0, s.last.Load())) > 10*time.Minute {
-			_ = s.process.Close()
-			delete(p.sessions, k)
+	lifecycle := -1
+	for {
+		if err := ctx.Err(); err != nil {
+			return nil, err
 		}
-	}
-	if s := p.sessions[key]; s != nil {
-		if s.mode == mode && s.workdir == p.Agent.Workdir {
-			select {
-			case <-s.process.Done:
-			default:
+		p.mu.Lock()
+		if err := lifecycleOf(&lifecycle, p.generation); err != nil {
+			p.mu.Unlock()
+			return nil, err
+		}
+		if p.sessions == nil {
+			p.sessions = map[string]*piSession{}
+		}
+		closing := p.idleLocked()
+		if s := p.sessions[key]; s != nil {
+			if s.mode == mode && s.workdir == p.Agent.Workdir && !exited(s.process) {
 				s.last.Store(time.Now().UnixNano())
+				p.mu.Unlock()
+				closeAll(closing)
 				return s, nil
 			}
+			closing = append(closing, s.process)
+			delete(p.sessions, key)
 		}
-		_ = s.process.Close()
-		delete(p.sessions, key)
+		call := p.opening[key]
+		if call == nil {
+			call = newFlight[*piSession]()
+			if p.opening == nil {
+				p.opening = map[string]*flight[*piSession]{}
+			}
+			p.opening[key] = call
+			opts, generation := p.Options, p.generation
+			// Generation takes only the mapping's generation lock, never one held during a write.
+			keyGeneration := opts.Sessions.Generation(key)
+			open, done := detach(ctx)
+			go func() {
+				defer done()
+				s, err := p.spawn(open, opts, key, mode, keyGeneration)
+				// Everything about the lifecycle and the open is decided under the lock; the process is
+				// closed after it, from these decisions only.
+				p.mu.Lock()
+				stopped := p.generation != generation
+				current := !stopped && p.opening[key] == call
+				if current {
+					delete(p.opening, key)
+				}
+				if err == nil && current {
+					p.sessions[key] = s
+				}
+				p.mu.Unlock()
+				if err == nil && !current {
+					_ = s.process.Close()
+					s, err = nil, errDiscarded
+				}
+				// A stopped lifecycle wins over any other end: its waiters must not open again in the next one.
+				if stopped {
+					s, err = nil, errStopped
+				}
+				call.finish(open, s, err)
+			}()
+		}
+		p.mu.Unlock()
+		closeAll(closing)
+		s, retry, err := call.wait(ctx)
+		switch {
+		case retry, errors.Is(err, errDiscarded):
+		case err != nil:
+			return nil, err
+		case s.mode == mode:
+			return s, nil
+		}
 	}
-	mapping, ok := p.Sessions.Get(key)
+}
+
+// spawn starts the process of a native session and waits until pi confirms it. It runs outside p.mu.
+func (p *Pi) spawn(ctx context.Context, o Options, key, mode string, generation store.Generation) (*piSession, error) {
+	mapping, ok := o.Sessions.Get(key)
 	if !ok {
 		mapping.ID = config.UUID()
 	}
@@ -98,11 +190,11 @@ func (p *Pi) OpenSession(ctx context.Context, key, mode string) (driver.Session,
 		args = append(args, "--tools", "read,grep,find,ls")
 	}
 	// A session outlives the turn that created it; Stop closes the process.
-	proc, err := p.start(context.Background(), args, p.Environment)
+	proc, err := o.start(context.Background(), args, o.Environment)
 	if err != nil {
 		return nil, err
 	}
-	s := &piSession{owner: p, process: proc, id: mapping.ID, mode: mode, workdir: p.Agent.Workdir, started: ok}
+	s := &piSession{owner: p, process: proc, id: mapping.ID, mode: mode, workdir: o.Agent.Workdir, started: ok}
 	// Starting the OS process is not proof that Pi accepted the session.
 	// Preserve the previous mapping until the RPC worker confirms readiness.
 	if err = s.waitReady(ctx); err != nil {
@@ -110,12 +202,28 @@ func (p *Pi) OpenSession(ctx context.Context, key, mode string) (driver.Session,
 		return nil, err
 	}
 	s.last.Store(time.Now().UnixNano())
-	if err = p.Sessions.Put(key, store.Mapping{ID: mapping.ID}); err != nil {
+	stored, err := o.Sessions.PutIf(key, store.Mapping{ID: mapping.ID}, generation)
+	if err == nil && !stored {
+		err = errDiscarded
+	}
+	if err != nil {
 		_ = proc.Close()
 		return nil, err
 	}
-	p.sessions[key] = s
 	return s, nil
+}
+
+// idleLocked removes the sessions idle for ten minutes and returns their processes to close
+// after p.mu is released.
+func (p *Pi) idleLocked() []*process.Process {
+	var idle []*process.Process
+	for k, s := range p.sessions {
+		if !s.busy.Load() && time.Since(time.Unix(0, s.last.Load())) > 10*time.Minute {
+			idle = append(idle, s.process)
+			delete(p.sessions, k)
+		}
+	}
+	return idle
 }
 
 func (s *piSession) waitReady(ctx context.Context) error {
@@ -153,26 +261,37 @@ func (s *piSession) waitReady(ctx context.Context) error {
 // Stop closes every session.
 func (p *Pi) Stop(context.Context) error {
 	p.mu.Lock()
-	defer p.mu.Unlock()
+	p.generation++
 	if p.reaperStop != nil {
 		close(p.reaperStop)
 		p.reaperStop = nil
 	}
+	closing := []*process.Process{}
 	for _, s := range p.sessions {
-		_ = s.process.Close()
+		closing = append(closing, s.process)
 	}
 	p.sessions = map[string]*piSession{}
+	p.starting, p.opening = nil, nil
+	// The next lifecycle checks the runtime again.
+	p.checked = startCache{}
+	p.mu.Unlock()
+	if p.Sessions != nil {
+		p.Sessions.Invalidate()
+	}
+	closeAll(closing)
 	return nil
 }
 
 // Discard closes the process of key's session, which runs only that session.
 func (p *Pi) Discard(key string) error {
 	p.mu.Lock()
-	if s := p.sessions[key]; s != nil {
-		_ = s.process.Close()
-		delete(p.sessions, key)
-	}
+	s := p.sessions[key]
+	delete(p.sessions, key)
+	delete(p.opening, key)
 	p.mu.Unlock()
+	if s != nil {
+		_ = s.process.Close()
+	}
 	return p.Sessions.Delete(key)
 }
 func (s *piSession) Run(ctx context.Context, input driver.Input, events chan<- driver.Event) (driver.Outcome, error) {
@@ -198,6 +317,8 @@ func (s *piSession) Run(ctx context.Context, input driver.Input, events chan<- d
 	}
 	s.started = true
 	out := driver.Outcome{}
+	// The reply is the last assistant message; see draft.
+	var reply draft
 	for {
 		select {
 		case <-ctx.Done():
@@ -229,11 +350,15 @@ func (s *piSession) Run(ctx context.Context, input driver.Input, events chan<- d
 				case "thinking_delta":
 					emit(ctx, events, driver.Event{Kind: driver.Reasoning, Text: v.Delta})
 				case "text_delta":
-					// A text delta can precede another tool call. Publish only
-					// the last assistant message once agent_settled arrives.
-					emit(ctx, events, driver.Event{Kind: driver.Working})
+					// Streamed as it comes; a later tool call or message retires it, and the
+					// reply is the last assistant message once agent_settled arrives.
+					reply.add(ctx, events, v.Delta)
 				}
 			case "tool_execution_start":
+				// The message before the tool is not the reply; a later message replaces it.
+				if reply.retire(ctx, events) {
+					out.Text = ""
+				}
 				emit(ctx, events, driver.Event{Kind: driver.Tool, Phase: driver.ToolStart})
 			case "tool_execution_end":
 				emit(ctx, events, driver.Event{Kind: driver.Tool, Phase: driver.ToolEnd})
@@ -254,6 +379,10 @@ func (s *piSession) Run(ctx context.Context, input driver.Input, events chan<- d
 							out.Text += part.Text
 						}
 					}
+					if reply.closed {
+						_ = reply.retire(ctx, events)
+					}
+					reply.end(out.Text)
 					out.Cancelled = message.StopReason == "aborted"
 					if message.StopReason == "error" {
 						return out, protocol.Fail("RUNTIME_CRASHED", message.ErrorMessage)
@@ -312,13 +441,9 @@ func (p *Pi) reap(stop <-chan struct{}) {
 			return
 		case <-ticker.C:
 			p.mu.Lock()
-			for key, s := range p.sessions {
-				if !s.busy.Load() && time.Since(time.Unix(0, s.last.Load())) > 10*time.Minute {
-					_ = s.process.Close()
-					delete(p.sessions, key)
-				}
-			}
+			idle := p.idleLocked()
 			p.mu.Unlock()
+			closeAll(idle)
 		}
 	}
 }

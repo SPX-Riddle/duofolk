@@ -24,6 +24,10 @@ type Claude struct {
 	mu       sync.Mutex
 	sessions map[string]*claudeSession
 	checked  startCache
+	// starting and opening run outside mu; see flight.
+	starting   *flight[driver.Info]
+	opening    map[string]*flight[*claudeSession]
+	generation int
 }
 type claudeSession struct {
 	cancelled         atomic.Bool
@@ -34,7 +38,9 @@ type claudeSession struct {
 	busy              atomic.Bool
 	mu                sync.Mutex
 	key               string
-	resumed           bool
+	// generation is the mapping generation of key when the session opened; see Sessions.PutIf.
+	generation store.Generation
+	resumed    bool
 	// started is true once the native session holds a turn: it was resumed or has received one.
 	started bool
 }
@@ -42,60 +48,151 @@ type claudeSession struct {
 var errClaudeSessionMissing = errors.New("Claude native session is missing")
 
 // Start checks that the CLI is installed and logged in and returns its version.
-// The checks run once per Agent configuration; see driver.Driver.
+// The checks run once per Agent configuration; see driver.Driver. Concurrent turns share one check.
 func (c *Claude) Start(ctx context.Context) (driver.Info, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if info, ok := c.checked.get(c.Agent); ok {
-		return info, nil
+	lifecycle := -1
+	for {
+		c.mu.Lock()
+		if err := lifecycleOf(&lifecycle, c.generation); err != nil {
+			c.mu.Unlock()
+			return driver.Info{}, err
+		}
+		if info, ok := c.checked.get(c.Agent); ok {
+			c.mu.Unlock()
+			return info, nil
+		}
+		if c.reaperStop == nil {
+			c.reaperStop = make(chan struct{})
+			go c.reap(c.reaperStop)
+		}
+		call := c.starting
+		if call == nil {
+			call = newFlight[driver.Info]()
+			c.starting = call
+			opts, started := c.Options, c.generation
+			check, done := detach(ctx)
+			go func() {
+				defer done()
+				info, err := claudeCheck(check, opts)
+				c.mu.Lock()
+				// A check that a Stop overtook neither reports success nor fills the cache of the
+				// next lifecycle, and leaves that lifecycle's own check alone.
+				if c.generation != started {
+					info, err = driver.Info{}, errStopped
+				} else {
+					c.starting = nil
+					if err == nil {
+						c.checked.put(opts.Agent, info)
+					}
+				}
+				c.mu.Unlock()
+				call.finish(check, info, err)
+			}()
+		}
+		c.mu.Unlock()
+		info, retry, err := call.wait(ctx)
+		if !retry {
+			return info, err
+		}
 	}
-	if c.reaperStop == nil {
-		c.reaperStop = make(chan struct{})
-		go c.reap(c.reaperStop)
-	}
-	v, err := probeVersion(ctx, "claude", c.Agent.Executable)
+}
+
+func claudeCheck(ctx context.Context, o Options) (driver.Info, error) {
+	v, err := probeVersion(ctx, "claude", o.Agent.Executable)
 	if err != nil {
 		return driver.Info{}, err
 	}
-	info := driver.Info{Version: v, LoggedIn: true}
-	if err = claudeLoginCheck(ctx, c.Options); err != nil {
+	if err = claudeLoginCheck(ctx, o); err != nil {
 		// A login failure is reported, not cached: the user may log in between two turns.
 		return driver.Info{Version: v, LoggedIn: false}, err
 	}
-	c.checked.put(c.Agent, info)
-	return info, nil
+	return driver.Info{Version: v, LoggedIn: true}, nil
 }
 
 // OpenSession returns the session for key, starting the runtime process if needed.
 func (c *Claude) OpenSession(ctx context.Context, key, mode string) (driver.Session, error) {
-	return c.openSession(ctx, key, mode, false)
+	s, err := c.openSession(ctx, key, mode, false)
+	if err != nil {
+		// A nil *claudeSession in the interface would not compare equal to nil.
+		return nil, err
+	}
+	return s, nil
 }
 
-func (c *Claude) openSession(ctx context.Context, key, mode string, fresh bool) (driver.Session, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.sessions == nil {
-		c.sessions = map[string]*claudeSession{}
-	}
-	for k, s := range c.sessions {
-		if !s.busy.Load() && time.Since(time.Unix(0, s.last.Load())) > 10*time.Minute {
-			_ = s.process.Close()
-			delete(c.sessions, k)
+// openSession reuses the live process of key unless fresh asks for a new native session. Processes
+// of different keys start at the same time; a second open of the same key waits for the first.
+func (c *Claude) openSession(ctx context.Context, key, mode string, fresh bool) (*claudeSession, error) {
+	lifecycle := -1
+	for {
+		c.mu.Lock()
+		if err := lifecycleOf(&lifecycle, c.generation); err != nil {
+			c.mu.Unlock()
+			return nil, err
 		}
-	}
-	if s := c.sessions[key]; s != nil {
-		if !fresh && s.mode == mode && s.workdir == c.Agent.Workdir {
-			select {
-			case <-s.process.Done:
-			default:
+		closing := c.idleLocked()
+		if s := c.sessions[key]; s != nil {
+			if !fresh && s.mode == mode && s.workdir == c.Agent.Workdir && !exited(s.process) {
 				s.last.Store(time.Now().UnixNano())
+				c.mu.Unlock()
+				closeAll(closing)
 				return s, nil
 			}
+			closing = append(closing, s.process)
+			delete(c.sessions, key)
 		}
-		_ = s.process.Close()
-		delete(c.sessions, key)
+		call, leader := c.opening[key], false
+		if call == nil {
+			call, leader = newFlight[*claudeSession](), true
+			if c.opening == nil {
+				c.opening = map[string]*flight[*claudeSession]{}
+			}
+			c.opening[key] = call
+			opts, generation := c.Options, c.generation
+			// Generation takes only the mapping's generation lock, never one held during a write.
+			keyGeneration := opts.Sessions.Generation(key)
+			go func() {
+				s, err := c.spawn(opts, key, mode, fresh, keyGeneration)
+				// Everything about the lifecycle and the open is decided under the lock; the process is
+				// closed after it, from these decisions only.
+				c.mu.Lock()
+				stopped := c.generation != generation
+				current := !stopped && c.opening[key] == call
+				if current {
+					delete(c.opening, key)
+				}
+				if err == nil && current {
+					c.sessions[key] = s
+				}
+				c.mu.Unlock()
+				if err == nil && !current {
+					_ = s.process.Close()
+					s, err = nil, errDiscarded
+				}
+				// A stopped lifecycle wins over any other end: its waiters must not open again in the next one.
+				if stopped {
+					s, err = nil, errStopped
+				}
+				call.finish(context.Background(), s, err)
+			}()
+		}
+		c.mu.Unlock()
+		closeAll(closing)
+		s, retry, err := call.wait(ctx)
+		switch {
+		case retry, errors.Is(err, errDiscarded):
+		// A recovery joined an open that resumed the session it found missing; open a new one.
+		case fresh && !leader && err == nil && s.resumed:
+		case err != nil:
+			return nil, err
+		case s.mode == mode:
+			return s, nil
+		}
 	}
-	mapping, exists := c.Sessions.Get(key)
+}
+
+// spawn starts the process of a native session. It runs outside c.mu.
+func (c *Claude) spawn(o Options, key, mode string, fresh bool, generation store.Generation) (*claudeSession, error) {
+	mapping, exists := o.Sessions.Get(key)
 	if fresh {
 		exists = false
 	}
@@ -124,50 +221,77 @@ func (c *Claude) openSession(ctx context.Context, key, mode string, fresh bool) 
 		args = append(args, "--permission-mode", "bypassPermissions")
 	}
 	// A session outlives the turn that created it; Stop and the reaper close the process.
-	proc, err := c.start(context.Background(), args, c.Environment)
+	proc, err := o.start(context.Background(), args, o.Environment)
 	if err != nil {
 		return nil, err
 	}
 	s := &claudeSession{
-		owner:   c,
-		process: proc,
-		id:      mapping.ID,
-		key:     key,
-		resumed: exists,
-		started: exists,
-		mode:    mode,
-		workdir: c.Agent.Workdir,
+		owner:      c,
+		process:    proc,
+		id:         mapping.ID,
+		key:        key,
+		resumed:    exists,
+		started:    exists,
+		mode:       mode,
+		workdir:    o.Agent.Workdir,
+		generation: generation,
 	}
 	s.last.Store(time.Now().UnixNano())
 	// A spawned process may reject --resume before initialization. Persist only
 	// after system/init, so a failed recovery retains the previous mapping.
-	c.sessions[key] = s
 	return s, nil
+}
+
+// idleLocked removes the sessions idle for ten minutes and returns their processes to close
+// after c.mu is released.
+func (c *Claude) idleLocked() []*process.Process {
+	if c.sessions == nil {
+		c.sessions = map[string]*claudeSession{}
+	}
+	var idle []*process.Process
+	for k, s := range c.sessions {
+		if !s.busy.Load() && time.Since(time.Unix(0, s.last.Load())) > 10*time.Minute {
+			idle = append(idle, s.process)
+			delete(c.sessions, k)
+		}
+	}
+	return idle
 }
 
 // Stop closes every session.
 func (c *Claude) Stop(context.Context) error {
 	c.mu.Lock()
-	defer c.mu.Unlock()
+	c.generation++
 	if c.reaperStop != nil {
 		close(c.reaperStop)
 		c.reaperStop = nil
 	}
+	closing := []*process.Process{}
 	for _, s := range c.sessions {
-		_ = s.process.Close()
+		closing = append(closing, s.process)
 	}
 	c.sessions = map[string]*claudeSession{}
+	c.starting, c.opening = nil, nil
+	// The next lifecycle checks the runtime again.
+	c.checked = startCache{}
+	c.mu.Unlock()
+	if c.Sessions != nil {
+		c.Sessions.Invalidate()
+	}
+	closeAll(closing)
 	return nil
 }
 
 // Discard closes the process of key's session, which runs only that session.
 func (c *Claude) Discard(key string) error {
 	c.mu.Lock()
-	if s := c.sessions[key]; s != nil {
-		_ = s.process.Close()
-		delete(c.sessions, key)
-	}
+	s := c.sessions[key]
+	delete(c.sessions, key)
+	delete(c.opening, key)
 	c.mu.Unlock()
+	if s != nil {
+		_ = s.process.Close()
+	}
 	return c.Sessions.Delete(key)
 }
 func (s *claudeSession) Run(ctx context.Context, input driver.Input, events chan<- driver.Event) (driver.Outcome, error) {
@@ -208,6 +332,8 @@ func (s *claudeSession) run(ctx context.Context, input driver.Input, events chan
 	}
 	s.started = true
 	out := driver.Outcome{}
+	// The reply is the last assistant message; see draft.
+	var reply draft
 	denied := false
 	var permissionDeadline <-chan time.Time
 	var permissionTimer *time.Timer
@@ -253,7 +379,12 @@ func (s *claudeSession) run(ctx context.Context, input driver.Input, events chan
 			case "system":
 				if event.Subtype == "init" {
 					if s.owner != nil {
-						if err := s.owner.Sessions.Put(s.key, store.Mapping{ID: s.id}); err != nil {
+						// A Discard since the open means this session is no longer the key's.
+						stored, err := s.owner.Sessions.PutIf(s.key, store.Mapping{ID: s.id}, s.generation)
+						if err == nil && !stored {
+							err = errDiscarded
+						}
+						if err != nil {
 							_ = s.process.Close()
 							return out, err
 						}
@@ -261,15 +392,19 @@ func (s *claudeSession) run(ctx context.Context, input driver.Input, events chan
 					out.Model = event.Model
 				}
 			case "stream_event":
+				if event.Event.Type == "message_start" {
+					_ = reply.retire(ctx, events)
+				}
 				if event.Event.Delta.Type == "thinking_delta" {
 					emit(ctx, events, driver.Event{Kind: driver.Reasoning, Text: event.Event.Delta.Thinking})
 				}
 				if event.Event.Delta.Type == "text_delta" {
-					// stream-json does not identify whether this text is a final
-					// answer or a pre-tool draft. Only result.result is public.
-					emit(ctx, events, driver.Event{Kind: driver.Working})
+					// Streamed as it comes; a later tool call or message retires it, and the
+					// reply is result.result.
+					reply.add(ctx, events, event.Event.Delta.Text)
 				}
 				if event.Event.ContentBlock.Type == "tool_use" {
+					_ = reply.retire(ctx, events)
 					emit(ctx, events, driver.Event{Kind: driver.Tool, Phase: driver.ToolStart})
 				}
 			case "user":
@@ -304,6 +439,10 @@ func (s *claudeSession) run(ctx context.Context, input driver.Input, events chan
 					return out, nil
 				}
 				out.Text = event.Result
+				// A turn that ended after a tool without new text has no reply, whatever result repeats.
+				if reply.superseded() && !event.IsError {
+					out.Text = ""
+				}
 				if event.IsError {
 					for _, message := range event.Errors {
 						if strings.HasPrefix(message, "No conversation found with session ID: ") {
@@ -369,13 +508,9 @@ func (c *Claude) reap(stop <-chan struct{}) {
 			return
 		case <-ticker.C:
 			c.mu.Lock()
-			for key, s := range c.sessions {
-				if !s.busy.Load() && time.Since(time.Unix(0, s.last.Load())) > 10*time.Minute {
-					_ = s.process.Close()
-					delete(c.sessions, key)
-				}
-			}
+			idle := c.idleLocked()
 			c.mu.Unlock()
+			closeAll(idle)
 		}
 	}
 }

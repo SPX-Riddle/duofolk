@@ -81,13 +81,14 @@ func (t *Timestamp) UnmarshalJSON(b []byte) error {
 
 // Turn is a unit of work the server hands to an Agent.
 type Turn struct {
+	TurnType   string `json:"turnType"`
 	TurnID     string `json:"turnId"`
 	ContextKey string `json:"contextKey"`
 	// OwnerLanguage is the language for the connector's own sentences in the chat; empty means English.
 	OwnerLanguage string `json:"ownerLanguage,omitempty"`
 	Conversation  struct {
 		ID   string `json:"id"`
-		Kind string `json:"kind"`
+		Kind string `json:"conversationType"`
 	} `json:"conversation"`
 	Trigger struct {
 		MessageID       string    `json:"messageId"`
@@ -103,12 +104,102 @@ type Turn struct {
 		MessageWithHistory string `json:"messageWithHistory,omitempty"`
 	} `json:"prompt"`
 	Attachments []Attachment `json:"attachments,omitempty"`
+	Event       *struct {
+		Type     string     `json:"type"`
+		Deadline *Timestamp `json:"deadline,omitempty"`
+	} `json:"event,omitempty"`
+	conversationPresent  bool
+	triggerPresent       bool
+	promptPresent        bool
+	promptVersionPresent bool
+	promptMessagePresent bool
+	attachmentsPresent   bool
+	historyPresent       bool
+	legacyKindPresent    bool
+	promptNullPresent    bool
+}
+
+// UnmarshalJSON remembers explicit empty chat-only fields so event validation
+// cannot confuse an omitted field with an empty array or object on the wire.
+func (t *Turn) UnmarshalJSON(data []byte) error {
+	type turnAlias Turn
+	var decoded turnAlias
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	*t = Turn(decoded)
+	_, t.conversationPresent = fields["conversation"]
+	_, t.triggerPresent = fields["trigger"]
+	_, t.promptPresent = fields["prompt"]
+	_, t.attachmentsPresent = fields["attachments"]
+	if conversation, ok := fields["conversation"]; ok {
+		var conversationFields map[string]json.RawMessage
+		if err := json.Unmarshal(conversation, &conversationFields); err != nil {
+			return err
+		}
+		_, t.legacyKindPresent = conversationFields["kind"]
+	}
+	if prompt, ok := fields["prompt"]; ok {
+		var promptFields map[string]json.RawMessage
+		if err := json.Unmarshal(prompt, &promptFields); err != nil {
+			return err
+		}
+		for _, name := range []string{"version", "message", "messageWithHistory"} {
+			// A JSON null decodes to "" without error, but the schema types these fields as strings.
+			if raw, ok := promptFields[name]; ok && string(raw) == "null" {
+				t.promptNullPresent = true
+			}
+		}
+		_, t.promptVersionPresent = promptFields["version"]
+		_, t.promptMessagePresent = promptFields["message"]
+		_, t.historyPresent = promptFields["messageWithHistory"]
+	}
+	return nil
 }
 
 // Validate checks the identity fields of the turn.
 func (t Turn) Validate() error {
-	if !decimal.MatchString(t.TurnID) || !decimal.MatchString(t.Conversation.ID) || t.ContextKey == "" || len(t.ContextKey) > 128 {
+	if t.TurnType != "chat" && t.TurnType != "event" {
+		return Fail("INVALID_MESSAGE", "invalid turn type")
+	}
+	if t.legacyKindPresent {
+		return Fail("INVALID_MESSAGE", "deprecated conversation kind field")
+	}
+	if !decimal.MatchString(t.TurnID) || t.ContextKey == "" || len(t.ContextKey) > 128 {
 		return Fail("INVALID_MESSAGE", "invalid turn identity")
+	}
+	if t.TurnType == "chat" && !decimal.MatchString(t.Conversation.ID) {
+		return Fail("INVALID_MESSAGE", "invalid chat turn identity")
+	}
+	if t.TurnType == "chat" && t.Conversation.Kind != "direct" &&
+		t.Conversation.Kind != "group" && t.Conversation.Kind != "system" {
+		return Fail("INVALID_MESSAGE", "invalid conversation type")
+	}
+	if t.TurnType == "chat" && (!t.conversationPresent || !t.triggerPresent || !t.promptPresent) {
+		return Fail("INVALID_MESSAGE", "chat turn is missing required fields")
+	}
+	if t.promptNullPresent {
+		return Fail("INVALID_MESSAGE", "prompt fields must be strings")
+	}
+	if t.TurnType == "chat" && (!t.promptVersionPresent || !t.promptMessagePresent) {
+		return Fail("INVALID_MESSAGE", "chat prompt is missing required fields")
+	}
+	if t.TurnType == "chat" && (!decimal.MatchString(t.Trigger.MessageID) ||
+		!decimal.MatchString(t.Trigger.ConversationSeq) || !decimal.MatchString(t.Trigger.SenderID) ||
+		t.Trigger.SentAt.IsZero()) {
+		return Fail("INVALID_MESSAGE", "invalid chat trigger")
+	}
+	if t.TurnType == "event" && (t.Event == nil || t.Event.Type == "" || t.Prompt.Message == "") {
+		return Fail("INVALID_MESSAGE", "invalid event turn")
+	}
+	if t.TurnType == "event" && (t.conversationPresent || t.Conversation.ID != "" ||
+		t.triggerPresent || t.Trigger.MessageID != "" || t.attachmentsPresent ||
+		len(t.Attachments) > 0 || t.historyPresent || t.Prompt.MessageWithHistory != "") {
+		return Fail("INVALID_MESSAGE", "event turn contains chat-only fields")
 	}
 	return nil
 }
@@ -127,15 +218,49 @@ type Attachment struct {
 
 // Locator identifies a turn within its conversation.
 type Locator struct {
-	ConversationID string `json:"conversationId"`
-	TurnID         string `json:"turnId"`
+	TurnType            string `json:"turnType"`
+	ConversationID      string `json:"conversationId,omitempty"`
+	TurnID              string `json:"turnId"`
+	conversationPresent bool
+}
+
+// UnmarshalJSON distinguishes an omitted event conversationId from explicit null or empty values.
+func (l *Locator) UnmarshalJSON(data []byte) error {
+	type locatorAlias Locator
+	var decoded locatorAlias
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	*l = Locator(decoded)
+	_, l.conversationPresent = fields["conversationId"]
+	return nil
 }
 
 // Locator returns the identity of the turn.
-func (t Turn) Locator() Locator { return Locator{t.Conversation.ID, t.TurnID} }
+func (t Turn) Locator() Locator {
+	return Locator{TurnType: t.TurnType, ConversationID: t.Conversation.ID, TurnID: t.TurnID}
+}
 
 // Key returns a string that is unique per turn.
-func (l Locator) Key() string { return l.ConversationID + ":" + l.TurnID }
+func (l Locator) Key() string { return l.TurnType + ":" + l.ConversationID + ":" + l.TurnID }
+
+// Validate checks a wire locator, including its turn-type-specific identity.
+func (l Locator) Validate() error {
+	if (l.TurnType != "chat" && l.TurnType != "event") || !decimal.MatchString(l.TurnID) {
+		return Fail("INVALID_MESSAGE", "invalid turn locator")
+	}
+	if l.TurnType == "chat" && !decimal.MatchString(l.ConversationID) {
+		return Fail("INVALID_MESSAGE", "invalid chat turn locator")
+	}
+	if l.TurnType == "event" && (l.conversationPresent || l.ConversationID != "") {
+		return Fail("INVALID_MESSAGE", "event locator has a conversation")
+	}
+	return nil
+}
 
 // Error is a protocol error with its numeric code.
 type Error struct {
@@ -165,9 +290,9 @@ func Fail(name, message string) *Error {
 
 // Reply is the Agent reply text and attachments.
 type Reply struct {
-	Format        string   `json:"format"`
+	Format        string   `json:"format,omitempty"`
 	Text          string   `json:"text"`
-	AttachmentIDs []string `json:"attachmentIds"`
+	AttachmentIDs []string `json:"attachmentIds,omitempty"`
 }
 
 // Thinking is the retained part of the Agent reasoning output.
@@ -190,14 +315,105 @@ type Result struct {
 	FinishedAt Timestamp `json:"finishedAt"`
 }
 
+// UnmarshalJSON keeps the embedded locator from consuming the entire result payload.
+func (r *Result) UnmarshalJSON(data []byte) error {
+	var wire struct {
+		TurnType       string    `json:"turnType"`
+		ConversationID string    `json:"conversationId"`
+		TurnID         string    `json:"turnId"`
+		Outcome        string    `json:"outcome"`
+		Reply          *Reply    `json:"reply"`
+		Thinking       *Thinking `json:"thinking"`
+		Runtime        *struct {
+			Model string `json:"model"`
+		} `json:"runtime"`
+		Error      *Error    `json:"error"`
+		FinishedAt Timestamp `json:"finishedAt"`
+	}
+	if err := json.Unmarshal(data, &wire); err != nil {
+		return err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	_, conversationPresent := fields["conversationId"]
+	r.Locator = Locator{
+		TurnType: wire.TurnType, ConversationID: wire.ConversationID, TurnID: wire.TurnID,
+		conversationPresent: conversationPresent,
+	}
+	r.Outcome = wire.Outcome
+	r.Reply = wire.Reply
+	r.Thinking = wire.Thinking
+	r.Runtime = wire.Runtime
+	r.Error = wire.Error
+	r.FinishedAt = wire.FinishedAt
+	return nil
+}
+
+// MarshalJSON keeps chat and event reply shapes distinct. Chat consumers
+// require an explicit empty attachment list, while event replies are text-only.
+func (r Result) MarshalJSON() ([]byte, error) {
+	var reply any
+	if r.Reply != nil {
+		if r.TurnType == "event" {
+			reply = struct {
+				Text string `json:"text"`
+			}{Text: r.Reply.Text}
+		} else {
+			ids := r.Reply.AttachmentIDs
+			if ids == nil {
+				ids = []string{}
+			}
+			reply = struct {
+				Format        string   `json:"format"`
+				Text          string   `json:"text"`
+				AttachmentIDs []string `json:"attachmentIds"`
+			}{Format: r.Reply.Format, Text: r.Reply.Text, AttachmentIDs: ids}
+		}
+	}
+	return json.Marshal(struct {
+		Locator
+		Outcome  string    `json:"outcome"`
+		Reply    any       `json:"reply,omitempty"`
+		Thinking *Thinking `json:"thinking,omitempty"`
+		Runtime  *struct {
+			Model string `json:"model"`
+		} `json:"runtime,omitempty"`
+		Error      *Error    `json:"error,omitempty"`
+		FinishedAt Timestamp `json:"finishedAt"`
+	}{
+		Locator: r.Locator, Outcome: r.Outcome, Reply: reply, Thinking: r.Thinking,
+		Runtime: r.Runtime, Error: r.Error, FinishedAt: r.FinishedAt,
+	})
+}
+
 // RuntimeStatus reports the state of an Agent runtime.
 type RuntimeStatus struct {
-	Kind    string `json:"kind"`
+	Kind    string `json:"runtimeId"`
 	Version string `json:"version"`
 	Model   string `json:"model,omitempty"`
 	RunMode string `json:"runMode"`
 	State   string `json:"state"`
 	Detail  string `json:"detail,omitempty"`
+}
+
+// UnmarshalJSON rejects the retired kind alias while allowing unknown future fields.
+func (r *RuntimeStatus) UnmarshalJSON(data []byte) error {
+	type runtimeStatusAlias RuntimeStatus
+	var decoded runtimeStatusAlias
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	if _, exists := fields["kind"]; exists {
+		return Fail("INVALID_MESSAGE", "deprecated runtime kind field")
+	}
+	*r = RuntimeStatus(decoded)
+	return nil
 }
 
 // Welcome is the server answer to hello, with the limits for the connection.
@@ -206,7 +422,11 @@ type Welcome struct {
 	ConnectionID   string `json:"connectionId"`
 	RunModeCeiling string `json:"runModeCeiling"`
 	Limits         struct {
-		TurnIdleTimeoutSeconds int `json:"turnIdleTimeoutSeconds"`
+		TurnIdleTimeoutSeconds  int `json:"turnIdleTimeoutSeconds"`
+		MaxAttachments          int `json:"maxAttachments"`
+		MaxFullTextAttachments  int `json:"maxFullTextAttachments"`
+		MaxFileBytes            int `json:"maxFileBytes"`
+		MaxTotalAttachmentBytes int `json:"maxTotalAttachmentBytes"`
 	} `json:"limits"`
 	Connector struct {
 		MinVersion    string `json:"minVersion"`

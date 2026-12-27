@@ -24,6 +24,13 @@ func openclawBeforeSession(ctx context.Context, o Options, mapping store.Mapping
 		}
 	}
 	model, err := openclawPolicy(ctx, o, key, mode, !exists)
+	if err != nil && mode == "full" {
+		return acpSessionPrep{
+			RuntimeKey: key,
+			Model:      model,
+			Warning:    "OpenClaw Gateway policy could not be applied; continued with runtime defaults",
+		}, nil
+	}
 	return acpSessionPrep{RuntimeKey: key, Model: model}, err
 }
 

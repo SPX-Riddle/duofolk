@@ -63,3 +63,32 @@ func TestStreamFilterHoldsUnfinishedLine(t *testing.T) {
 		t.Fatalf("control line must be dropped, got %q", got)
 	}
 }
+
+// A long ATTACH line is discarded as it arrives; the filter does not keep collecting it.
+func TestStreamFilterDiscardsALongAttachLineAsItArrives(t *testing.T) {
+	var f StreamFilter
+	f.Add("before\n  ATTACH: /")
+	for range 2000 {
+		f.Add(strings.Repeat("p", 100))
+		if len(f.partial) > 0 {
+			t.Fatalf("the control line is still collected: %d bytes", len(f.partial))
+		}
+	}
+	f.Add("\nafter")
+	if got := f.Text(); got != "before\nafter" {
+		t.Fatalf("%q", got)
+	}
+}
+
+// Once the preview reached its cap, a later event costs no copy of the preview.
+func TestStreamFilterCutsTheCappedPreviewOnce(t *testing.T) {
+	var f StreamFilter
+	f.Add(strings.Repeat("中", protocol.MaxTextCodePoints+10) + "\n")
+	first := f.Text()
+	if utf8.RuneCountInString(first) != protocol.MaxTextCodePoints {
+		t.Fatal(utf8.RuneCountInString(first))
+	}
+	if allocs := testing.AllocsPerRun(100, func() { f.Add("more"); _ = f.Text() }); allocs != 0 {
+		t.Fatalf("a capped preview allocates %v times per event", allocs)
+	}
+}

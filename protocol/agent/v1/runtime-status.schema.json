@@ -23,13 +23,13 @@
     "data": {
       "type": "object",
       "required": [
-        "kind",
+        "runtimeId",
         "version",
         "runMode",
         "state"
       ],
       "properties": {
-        "kind": {
+        "runtimeId": {
           "type": "string"
         },
         "version": {
@@ -57,7 +57,8 @@
             "string",
             "null"
           ]
-        }
+        },
+        "kind": false
       }
     }
   }

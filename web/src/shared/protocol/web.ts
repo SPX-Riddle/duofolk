@@ -286,7 +286,8 @@ export interface WebTurnStream {
     turnId: string;
     agentId: string;
     triggerMessageId: string;
-    kind: 'reply' | 'thinking';
+    streamType: 'reply' | 'thinking';
+    reset?: boolean;
     streamSeq: string;
     operation: 'append' | 'replace';
     text: string;

@@ -227,7 +227,7 @@ func verifyFaults(
 		}
 	}
 	send(protocol.NewFrame("cancelTurn", config.ID(), protocol.CancelTurn{
-		Locator: protocol.Locator{ConversationID: fixture.ConversationID, TurnID: running}, Reason: "senderRequested",
+		Locator: protocol.Locator{TurnType: "chat", ConversationID: fixture.ConversationID, TurnID: running}, Reason: "senderRequested",
 	}))
 	replied := map[string]bool{}
 	confirmed := false

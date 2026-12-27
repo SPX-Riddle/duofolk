@@ -13,7 +13,12 @@ import (
 )
 
 // Install stages an entirely new tree; archive links and traversal are never extracted.
-func Install(archive, destination string) error {
+func Install(archive, destination string) error { return InstallRelease(archive, destination, "") }
+
+// InstallRelease installs like Install and records in the new tree when its release was published
+// (UTC, in the protocol time format). The record is part of the staged tree, so the installed files
+// and their release are replaced together; see Installed.
+func InstallRelease(archive, destination, publishedAt string) error {
 	input, err := os.Open(archive)
 	if err != nil {
 		return err
@@ -91,6 +96,9 @@ func Install(archive, destination string) error {
 			return fmt.Errorf("skill archive has no SKILL.md")
 		}
 		stage = nested
+	}
+	if err = writeRelease(stage, publishedAt); err != nil {
+		return err
 	}
 	previous := destination + ".previous"
 	// A leftover from an earlier run; a failed removal makes the Rename below fail.

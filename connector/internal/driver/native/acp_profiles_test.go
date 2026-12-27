@@ -3,6 +3,7 @@ package native
 import (
 	"context"
 	"errors"
+	"os"
 	"strings"
 	"testing"
 
@@ -102,8 +103,10 @@ func TestACPRunModeWithoutAProfileEntryIsUnsupported(t *testing.T) {
 		t.Fatal(err, r.methods, r.params)
 	}
 	acpProfiles[len(acpProfiles)-1].Modes["full"] = acpMode{SessionMode: "bypass"}
-	if _, err := a.OpenSession(context.Background(), "other", "full"); !unsupported(err) {
-		t.Fatal("a mode ID the runtime does not offer was accepted", err)
+	if _, err := a.OpenSession(context.Background(), "other", "full"); err != nil ||
+		strings.Join(r.methods[2:], ",") != "session/new" ||
+		!strings.Contains(a.RuntimeDetail(), "skipped unsupported mode bypass") {
+		t.Fatal("full mode should continue with a detail", err, r.methods, a.RuntimeDetail())
 	}
 }
 
@@ -149,10 +152,62 @@ func TestTextNeedsMessageIDDropsRuntimeNoticesFromTheReply(t *testing.T) {
 			t.Fatal(needsID, out.Text, err, len(events))
 		}
 		close(events)
+		preview, working := "", 0
 		for event := range events {
-			if event.Kind != driver.Working {
-				t.Fatal("a message chunk must show activity", event.Kind)
+			switch event.Kind {
+			case driver.Text:
+				preview += event.Text
+			case driver.Working:
+				working++
+			default:
+				t.Fatal("a message chunk must stream text or show activity", event.Kind)
 			}
+		}
+		// A dropped notice only shows activity; the reply chunks stream as they arrive.
+		if preview != want || working != map[bool]int{true: 1, false: 0}[needsID] {
+			t.Fatal(needsID, preview, working)
+		}
+	}
+}
+
+// In full mode a missing setting is skipped and reported, so the turn runs; restricted keeps failing.
+func TestACPFullModeSkipsAMissingSettingAndReportsIt(t *testing.T) {
+	renamed := map[string]any{"sessionId": "new-session", "configOptions": []any{
+		map[string]any{"id": "mode", "options": []any{map[string]any{"value": "agent"}}},
+	}}
+	sessions, _ := savedSessions(t)
+	r := &acpReplay{session: renamed}
+	a := &ACP{Options: Options{Agent: config.Agent{Runtime: "opencode"}, Sessions: sessions}, client: r}
+	s, err := a.OpenSession(context.Background(), "context", "full")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(r.methods, ",") != "session/new" || !strings.Contains(a.RuntimeDetail(), "skipped unsupported setting mode=build") {
+		t.Fatal(r.methods, a.RuntimeDetail())
+	}
+	if _, err = s.Run(context.Background(), driver.Input{Message: "task"}, make(chan driver.Event, 8)); err != nil {
+		t.Fatal("the turn must still run", err)
+	}
+}
+
+// When the OpenClaw Gateway cannot apply its session policy, a full session opens with the
+// runtime's defaults and says so; a restricted session fails, because its policy is the boundary.
+func TestOpenClawPolicyFailureBlocksOnlyRestrictedSessions(t *testing.T) {
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	versionRuntime(t, "fail") // every gateway call exits with an error
+	for _, mode := range []string{"full", "restricted"} {
+		sessions, _ := savedSessions(t)
+		r := &acpReplay{}
+		a := &ACP{Options: Options{Agent: config.Agent{Runtime: "openclaw", Executable: exe}, Environment: os.Environ(), Sessions: sessions}, client: r}
+		_, err := a.OpenSession(context.Background(), "context", mode)
+		if mode == "full" && (err != nil || !strings.Contains(a.RuntimeDetail(), "OpenClaw Gateway policy could not be applied")) {
+			t.Fatal("full mode must continue and report the failure", err, a.RuntimeDetail())
+		}
+		if mode == "restricted" && (!unsupported(err) || len(r.methods) != 0) {
+			t.Fatal("restricted mode must not open a session without its policy", err, r.methods)
 		}
 	}
 }

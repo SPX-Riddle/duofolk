@@ -19,9 +19,18 @@ public interface AgentConnectionLifecycle {
 
     record Client(String name, String version, String os, String arch) {}
 
-    record Runtime(String kind, String version) {}
+    record Runtime(String runtimeId, String version) {
+        /** Compatibility accessor for internal callers while the wire field is runtimeId. */
+        public String kind() {
+            return runtimeId;
+        }
+    }
 
-    record TurnRef(long conversationId, long turnId) {}
+    record TurnRef(String turnType, Long conversationId, long turnId) {
+        public TurnRef(long conversationId, long turnId) {
+            this("chat", conversationId, turnId);
+        }
+    }
     /** activeTurns are the turns the connector acknowledged and still holds. */
     record Hello(Session session, List<TurnRef> activeTurns, Client client, Runtime runtime) {}
 

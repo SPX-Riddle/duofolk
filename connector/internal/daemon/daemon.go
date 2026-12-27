@@ -23,6 +23,7 @@ import (
 	"github.com/SPX-Riddle/duofolk/connector/internal/logx"
 	"github.com/SPX-Riddle/duofolk/connector/internal/protocol"
 	runtimes "github.com/SPX-Riddle/duofolk/connector/internal/runtime"
+	"github.com/SPX-Riddle/duofolk/connector/internal/skill"
 	"github.com/SPX-Riddle/duofolk/connector/internal/store"
 )
 
@@ -245,6 +246,14 @@ func (d *Daemon) runUnit(ctx context.Context, c config.Config, u *unit) {
 	defer func() { _ = driver.Stop(context.Background()) }()
 	client := channel.New(channel.API{BaseURL: c.BaseURL, Token: token}, a.Runtime, "")
 	client.Upgrade = func() { d.requestUpdate(true) }
+	client.Metadata = func(info *protocol.ClientInfo) {
+		// Read on every connection: the setting and the skill may change while the service runs.
+		if current, err := config.Load(d.Home); err == nil {
+			autoUpdate := current.AutoUpdate
+			info.AutoUpdate = &autoUpdate
+		}
+		info.Skill = skill.Installed(a.SkillDir)
+	}
 	u.welcome = func(w protocol.Welcome) {
 		if !w.Time.ServerTime.IsZero() {
 			stamp, err := json.Marshal(

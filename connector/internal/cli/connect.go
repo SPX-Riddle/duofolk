@@ -247,17 +247,18 @@ func installSkill(ctx context.Context, c config.Config, agents []config.Agent) e
 	if err != nil {
 		return err
 	}
-	return downloadSkill(ctx, client, manifest.Skill, agents)
+	return downloadSkill(ctx, client, manifest, agents)
 }
 
-func downloadSkill(ctx context.Context, client update.Client, artifact update.Artifact, agents []config.Agent) error {
+// downloadSkill installs the skill of manifest, with its release, into the skill directory of agents.
+func downloadSkill(ctx context.Context, client update.Client, manifest update.Manifest, agents []config.Agent) error {
 	stage, err := os.MkdirTemp("", "duofolk-skill-*")
 	if err != nil {
 		return err
 	}
 	defer os.RemoveAll(stage)
 	archive := filepath.Join(stage, "skill.tar.gz")
-	if err = client.Download(ctx, artifact, archive); err != nil {
+	if err = client.Download(ctx, manifest.Skill, archive); err != nil {
 		return err
 	}
 	done := map[string]bool{}
@@ -265,7 +266,7 @@ func downloadSkill(ctx context.Context, client update.Client, artifact update.Ar
 		if done[a.SkillDir] {
 			continue
 		}
-		if err = skill.Install(archive, a.SkillDir); err != nil {
+		if err = skill.InstallRelease(archive, a.SkillDir, manifest.PublishedAt); err != nil {
 			return err
 		}
 		done[a.SkillDir] = true

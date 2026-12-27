@@ -72,6 +72,7 @@ const (
 type acpSessionPrep struct {
 	RuntimeKey string
 	Model      string
+	Warning    string
 }
 
 // acpHooks are the behaviors the table cannot describe.

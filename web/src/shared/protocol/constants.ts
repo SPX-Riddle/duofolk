@@ -4,7 +4,7 @@ export const product = {
   envPrefix: 'DUOFOLK_',
   tokenPrefixes: { connector: 'dfc_', agent: 'dfa_', ticket: 'dft_' },
   client: { name: 'duofolk-connector' },
-  protocol: '0.0.4',
+  protocol: '0.0.5',
 } as const;
 
 // Protocol ceilings. The server announces lower effective limits in the welcome frame.

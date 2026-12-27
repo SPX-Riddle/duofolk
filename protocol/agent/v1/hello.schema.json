@@ -55,6 +55,24 @@
             },
             "arch": {
               "type": "string"
+            },
+            "autoUpdate": {
+              "type": "boolean"
+            },
+            "skill": {
+              "type": "object",
+              "required": [
+                "name",
+                "releasedAtMs"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "releasedAtMs": {
+                  "type": "integer"
+                }
+              }
             }
           }
         },
@@ -62,16 +80,17 @@
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
           "required": [
-            "kind",
+            "runtimeId",
             "version"
           ],
           "properties": {
-            "kind": {
+            "runtimeId": {
               "type": "string"
             },
             "version": {
               "type": "string"
-            }
+            },
+            "kind": false
           }
         },
         "instanceId": {
@@ -84,10 +103,16 @@
           "items": {
             "type": "object",
             "required": [
-              "conversationId",
+              "turnType",
               "turnId"
             ],
             "properties": {
+              "turnType": {
+                "enum": [
+                  "chat",
+                  "event"
+                ]
+              },
               "conversationId": {
                 "type": "string",
                 "pattern": "^[0-9]+$"
@@ -96,7 +121,33 @@
                 "type": "string",
                 "pattern": "^[0-9]+$"
               }
-            }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "turnType": {
+                      "const": "chat"
+                    }
+                  },
+                  "required": [
+                    "turnType"
+                  ]
+                },
+                "then": {
+                  "required": [
+                    "conversationId"
+                  ]
+                },
+                "else": {
+                  "not": {
+                    "required": [
+                      "conversationId"
+                    ]
+                  }
+                }
+              }
+            ]
           }
         }
       }

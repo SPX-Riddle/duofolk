@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"os/exec"
 	"regexp"
 	"strconv"
 	"strings"
@@ -72,12 +73,15 @@ func (c *startCache) put(agent config.Agent, info driver.Info) {
 
 var versionPattern = regexp.MustCompile(`[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.]+)?`)
 
-// ProbeVersion returns the version of the runtime executable, or an error if it is missing,
-// unrecognized or older than the catalog's tested minimum.
+// ProbeVersion returns the version of the runtime executable when it can be read.
+// Version output is informational; only an unresolvable executable blocks startup.
 func ProbeVersion(ctx context.Context, kind, executable string) (string, error) {
 	runtime, ok := catalog.Lookup(kind)
 	if !ok {
 		return "", protocol.Fail("UNSUPPORTED_RUNTIME", "unsupported runtime")
+	}
+	if _, err := exec.LookPath(executable); err != nil {
+		return "", protocol.Fail("RUNTIME_NOT_FOUND", "runtime executable could not be resolved")
 	}
 	args := runtime.VersionArgs
 	if len(args) == 0 {
@@ -89,14 +93,11 @@ func ProbeVersion(ctx context.Context, kind, executable string) (string, error) 
 	}
 	b, err := cmd.Output()
 	if err != nil {
-		return "", protocol.Fail("RUNTIME_NOT_FOUND", "runtime version check failed")
+		return "", nil
 	}
 	version := versionPattern.FindString(string(b))
 	if version == "" {
-		return "", protocol.Fail("UNSUPPORTED_RUNTIME", "runtime returned no recognized version")
-	}
-	if Compare(version, runtime.Minimum) < 0 {
-		return "", protocol.Fail("UNSUPPORTED_RUNTIME", "runtime is older than the tested minimum "+runtime.Minimum)
+		return "", nil
 	}
 	return version, nil
 }

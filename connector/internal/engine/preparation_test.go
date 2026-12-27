@@ -119,9 +119,14 @@ func TestCancelWhilePreparing(t *testing.T) {
 func TestAttachmentDownloadKeepsItsOwnLimit(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
 	defer server.Close()
-	v := protocol.Turn{TurnID: "7001", ContextKey: "ctx-4201"}
+	v := protocol.Turn{TurnType: "chat", TurnID: "7001", ContextKey: "ctx-4201"}
 	v.Conversation.ID = "4201"
 	v.Conversation.Kind = "direct"
+	v.Trigger.MessageID = "5001"
+	v.Trigger.ConversationSeq = "88"
+	v.Trigger.SenderID = "901"
+	v.Trigger.SentAt = protocol.UTC(time.Date(2026, 10, 1, 8, 0, 0, 0, time.UTC))
+	v.Prompt.Version = "2026.10.1"
 	v.Prompt.Message = "read {{attachment:1}}"
 	v.Attachments = []protocol.Attachment{{
 		ID: "1", Name: "report.txt", URL: server.URL, Size: 5, SHA256: strings.Repeat("0", 64),

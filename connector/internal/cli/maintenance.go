@@ -67,7 +67,7 @@ func updateCommand() *cobra.Command {
 					if err != nil {
 						return err
 					}
-					if err = downloadSkill(cmd.Context(), client, manifest.Skill, agents); err != nil {
+					if err = downloadSkill(cmd.Context(), client, manifest, agents); err != nil {
 						return err
 					}
 					result["skillReinstalled"] = true
@@ -90,7 +90,7 @@ func updateCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if err = downloadSkill(cmd.Context(), client, manifest.Skill, agents); err != nil {
+			if err = downloadSkill(cmd.Context(), client, manifest, agents); err != nil {
 				return err
 			}
 			exe, err := os.Executable()

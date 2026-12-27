@@ -44,7 +44,7 @@ const frameData: Record<string, string[]> = {
     'turnId',
     'agentId',
     'triggerMessageId',
-    'kind',
+    'streamType',
     'streamSeq',
     'operation',
     'text',
@@ -64,6 +64,11 @@ export function validateWebFrame(value: unknown): value is ProtocolFrame {
     return false;
   const data = value.data;
   if (!isObject(data) || !frameData[value.type].every((field) => field in data)) return false;
+  if (value.type === 'turnStream') {
+    if ('kind' in data) return false;
+    if ('reset' in data && data.streamType !== 'reply') return false;
+    if ('reset' in data && typeof data.reset !== 'boolean') return false;
+  }
   if (!optional(value.id, (id) => isString(id) && id.length >= 1 && id.length <= 128)) return false;
   if (!optional(value.seq, (seq) => isString(seq) && /^[0-9]+$/.test(seq))) return false;
   if (replies.has(value.type)) return isString(value.replyTo);

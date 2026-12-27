@@ -3,6 +3,8 @@ package native
 import (
 	"context"
 	"errors"
+	"sort"
+	"strings"
 	"sync"
 
 	"github.com/SPX-Riddle/duofolk/connector/internal/config"
@@ -24,17 +26,20 @@ func NewACP(o Options) (driver.Driver, error) {
 }
 
 // acpByMode runs one ACP process per run mode, so concurrent conversations cannot change one
-// another's startup policy.
+// another's startup policy. mu guards only the worker table; every call into a worker runs
+// outside it, so a worker that is starting holds up neither the other mode nor Discard.
 type acpByMode struct {
 	Options
 	mu      sync.Mutex
 	workers map[string]*ACP
 }
 
-func (d *acpByMode) worker(ctx context.Context, mode string) (*ACP, driver.Info, error) {
+func (d *acpByMode) worker(mode string) (*ACP, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
 	profile, _ := lookupProfile(d.Agent.Runtime)
 	if _, ok := profile.Modes[mode]; !ok {
-		return nil, driver.Info{}, unsupportedMode()
+		return nil, unsupportedMode()
 	}
 	if d.workers == nil {
 		d.workers = make(map[string]*ACP)
@@ -44,19 +49,31 @@ func (d *acpByMode) worker(ctx context.Context, mode string) (*ACP, driver.Info,
 		a = &ACP{Options: d.Options, processMode: mode}
 		d.workers[mode] = a
 	}
-	info, err := a.Start(ctx)
-	return a, info, err
+	return a, nil
+}
+
+func (d *acpByMode) all() []*ACP {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	list := make([]*ACP, 0, len(d.workers))
+	for _, a := range d.workers {
+		list = append(list, a)
+	}
+	return list
 }
 
 // Start checks the runtime with the process of the first supported run mode and returns its version.
 func (d *acpByMode) Start(ctx context.Context) (driver.Info, error) {
 	d.mu.Lock()
-	defer d.mu.Unlock()
 	profile, _ := lookupProfile(d.Agent.Runtime)
+	d.mu.Unlock()
 	for _, mode := range []string{"full", "restricted"} {
 		if _, ok := profile.Modes[mode]; ok {
-			_, info, err := d.worker(ctx, mode)
-			return info, err
+			a, err := d.worker(mode)
+			if err != nil {
+				return driver.Info{}, err
+			}
+			return a.Start(ctx)
 		}
 	}
 	return driver.Info{}, unsupportedMode()
@@ -64,21 +81,34 @@ func (d *acpByMode) Start(ctx context.Context) (driver.Info, error) {
 
 // OpenSession returns the session for key in the process of its run mode.
 func (d *acpByMode) OpenSession(ctx context.Context, key, mode string) (driver.Session, error) {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	a, _, err := d.worker(ctx, mode)
+	a, err := d.worker(mode)
 	if err != nil {
+		return nil, err
+	}
+	if _, err = a.Start(ctx); err != nil {
 		return nil, err
 	}
 	return a.OpenSession(ctx, key, mode)
 }
 
+// RuntimeDetail joins the non-fatal degradations of the workers.
+func (d *acpByMode) RuntimeDetail() string {
+	details := []string{}
+	for _, a := range d.all() {
+		if detail := a.RuntimeDetail(); detail != "" {
+			details = append(details, detail)
+		}
+	}
+	sort.Strings(details)
+	return strings.Join(details, "; ")
+}
+
 // Configure applies a changed Agent configuration.
 func (d *acpByMode) Configure(agent config.Agent) {
 	d.mu.Lock()
-	defer d.mu.Unlock()
 	d.Agent = agent
-	for _, a := range d.workers {
+	d.mu.Unlock()
+	for _, a := range d.all() {
 		a.Configure(agent)
 	}
 }
@@ -86,27 +116,27 @@ func (d *acpByMode) Configure(agent config.Agent) {
 // Stop closes the runtime processes.
 func (d *acpByMode) Stop(ctx context.Context) error {
 	d.mu.Lock()
-	defer d.mu.Unlock()
+	workers := d.workers
+	d.workers = nil
+	d.mu.Unlock()
 	var result error
-	for _, a := range d.workers {
+	for _, a := range workers {
 		result = errors.Join(result, a.Stop(ctx))
 	}
-	d.workers = nil
 	return result
 }
 
 // Discard drops the session of key in every process; the processes keep running.
 func (d *acpByMode) Discard(key string) error {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	for _, a := range d.workers {
-		a.mu.Lock()
-		delete(a.live, key)
-		a.mu.Unlock()
+	for _, a := range d.all() {
+		a.drop(key)
 	}
 	return d.Sessions.Delete(key)
 }
 
 func unsupportedMode() error {
-	return protocol.Fail("UNSUPPORTED_RUNTIME", "the runtime has no tested setting for this run mode")
+	return errors.Join(
+		protocol.Fail("UNSUPPORTED_RUNTIME", "the runtime has no tested setting for this run mode"),
+		driver.ErrModeUnsupported,
+	)
 }

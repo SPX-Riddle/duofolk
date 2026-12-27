@@ -60,7 +60,7 @@ func stageAutomaticUpdate(ctx context.Context, home string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if err = downloadSkill(ctx, client, manifest.Skill, agents); err != nil {
+	if err = downloadSkill(ctx, client, manifest, agents); err != nil {
 		return false, err
 	}
 	exe, err := os.Executable()

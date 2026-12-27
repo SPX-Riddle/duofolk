@@ -9,5 +9,5 @@
   "client": {
     "name": "duofolk-connector"
   },
-  "protocol": "0.0.4"
+  "protocol": "0.0.5"
 }

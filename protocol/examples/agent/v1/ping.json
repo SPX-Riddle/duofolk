@@ -3,6 +3,7 @@
   "data": {
     "activeTurns": [
       {
+        "turnType": "chat",
         "conversationId": "4201",
         "turnId": "7001"
       }

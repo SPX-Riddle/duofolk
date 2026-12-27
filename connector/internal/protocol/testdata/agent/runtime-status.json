@@ -1,7 +1,7 @@
 {
   "type": "runtimeStatus",
   "data": {
-    "kind": "codex",
+    "runtimeId": "codex",
     "version": "0.1.0",
     "model": "example",
     "runMode": "full",

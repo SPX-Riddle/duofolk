@@ -57,7 +57,10 @@ public class AgentRuntimes {
     }
 
     public void update(long agent, Map<String, Object> data) {
-        TurnResults.string(data, "kind");
+        if (data.containsKey("kind")) {
+            throw fail("INVALID_MESSAGE");
+        }
+        TurnResults.string(data, "runtimeId");
         TurnResults.string(data, "version");
         if (!Set.of("full", "restricted").contains(TurnResults.string(data, "runMode"))
                 || !Set.of("ready", "notInstalled", "notLoggedIn", "error")
@@ -71,7 +74,7 @@ public class AgentRuntimes {
             TurnResults.string(data, "detail");
         }
         var status = new LinkedHashMap<String, Object>();
-        for (String key : List.of("kind", "version", "model", "runMode", "state", "detail")) {
+        for (String key : List.of("runtimeId", "version", "model", "runMode", "state", "detail")) {
             if (data.containsKey(key)) {
                 status.put(key, data.get(key));
             }
@@ -117,7 +120,7 @@ public class AgentRuntimes {
                     "online",
                     online.contains(agent),
                     "runtimeStatus",
-                    statuses.get(agent),
+                    httpStatus(statuses.get(agent)),
                     "lastOnlineAt",
                     last.get(agent)));
         }
@@ -127,5 +130,16 @@ public class AgentRuntimes {
     public String model(long agent) {
         var status = store.get(agent);
         return status == null ? null : (String) status.get("model");
+    }
+
+    static Map<String, Object> httpStatus(Map<String, Object> status) {
+        if (status == null) {
+            return null;
+        }
+        var result = new LinkedHashMap<>(status);
+        if (!result.containsKey("kind") && result.containsKey("runtimeId")) {
+            result.put("kind", result.remove("runtimeId"));
+        }
+        return result;
     }
 }

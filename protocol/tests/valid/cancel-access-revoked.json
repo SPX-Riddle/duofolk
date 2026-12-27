@@ -1,0 +1,11 @@
+{
+  "schema": "agent/v1/cancel-turn.schema.json",
+  "value": {
+    "type": "cancelTurn",
+    "data": {
+      "turnType": "event",
+      "turnId": "7001",
+      "reason": "accessRevoked"
+    }
+  }
+}

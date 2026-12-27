@@ -1,0 +1,15 @@
+{
+  "schema": "agent/v1/turn-result.schema.json",
+  "value": {
+    "type": "turnResult",
+    "data": {
+      "turnType": "event",
+      "turnId": "7",
+      "outcome": "replied",
+      "reply": {
+        "text": "event complete"
+      },
+      "finishedAt": "2026-12-23 08:00:05"
+    }
+  }
+}

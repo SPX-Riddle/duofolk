@@ -109,11 +109,12 @@ export function mergeStream(
   )
     return;
   const kinds = (state.streams[data.turnId] ??= {});
-  const old = kinds[data.kind];
+  const old = kinds[data.streamType];
   if (old && sequence(data.streamSeq, old.seq) <= 0) return;
-  const max = data.kind === 'reply' ? maxReply : 65536;
-  const text = data.operation === 'replace' ? data.text : (old?.text ?? '') + data.text;
-  kinds[data.kind] = {
+  const max = data.streamType === 'reply' ? maxReply : 65536;
+  const text =
+    data.reset || data.operation === 'replace' ? data.text : (old?.text ?? '') + data.text;
+  kinds[data.streamType] = {
     seq: data.streamSeq,
     text: Array.from(text).slice(0, max).join(''),
     gap:

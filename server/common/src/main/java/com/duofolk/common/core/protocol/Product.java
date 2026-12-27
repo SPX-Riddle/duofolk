@@ -5,7 +5,7 @@ public final class Product {
     private Product() {}
 
     public static final String NAME = "duofolk";
-    public static final String PROTOCOL_VERSION = "0.0.4";
+    public static final String PROTOCOL_VERSION = "0.0.5";
     public static final String ENV_PREFIX = "DUOFOLK_";
     public static final String CONNECTOR_TOKEN_PREFIX = "dfc_";
     public static final String AGENT_TOKEN_PREFIX = "dfa_";

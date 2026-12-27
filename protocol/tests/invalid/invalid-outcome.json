@@ -1,9 +1,13 @@
 {
-  "type": "turnResult",
-  "data": {
-    "conversationId": "4201",
-    "turnId": "7001",
-    "outcome": "replied",
-    "finishedAt": "2026-10-30 08:00:01"
+  "schema": "agent/v1/turn-result.schema.json",
+  "value": {
+    "type": "turnResult",
+    "data": {
+      "turnType": "chat",
+      "conversationId": "4201",
+      "turnId": "7001",
+      "outcome": "finished",
+      "finishedAt": "2026-10-30 08:00:01"
+    }
   }
 }

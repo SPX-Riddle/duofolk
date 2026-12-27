@@ -12,7 +12,7 @@
   "properties": {
     "version": {
       "type": "string",
-      "const": "0.0.4"
+      "const": "0.0.5"
     },
     "frame": {
       "type": "object",
@@ -32,7 +32,8 @@
         "maxTextCodePoints",
         "maxAttachments",
         "maxFullTextAttachments",
-        "maxFileBytes"
+        "maxFileBytes",
+        "maxTotalAttachmentBytes"
       ],
       "properties": {
         "maxTextCodePoints": {
@@ -54,6 +55,11 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 20971520
+        },
+        "maxTotalAttachmentBytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 125829120
         }
       },
       "additionalProperties": false

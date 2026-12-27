@@ -23,11 +23,12 @@
     "data": {
       "type": "object",
       "required": [
-        "conversationId",
+        "turnType",
         "turnId",
         "reason"
       ],
       "properties": {
+        "turnType": {"enum": ["chat", "event"]},
         "conversationId": {
           "type": "string",
           "pattern": "^[0-9]+$"
@@ -41,10 +42,20 @@
             "senderRequested",
             "messageRecalled",
             "agentRemoved",
-            "contextReset"
+            "contextReset",
+            "expired",
+            "superseded",
+            "accessRevoked"
           ]
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"turnType": {"const": "chat"}}, "required": ["turnType"]},
+          "then": {"required": ["conversationId"]},
+          "else": {"not": {"required": ["conversationId"]}}
+        }
+      ]
     }
   }
 }

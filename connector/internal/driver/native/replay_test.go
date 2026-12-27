@@ -130,8 +130,11 @@ func TestClaudeUsesFinalResultAndSeparatesReasoning(t *testing.T) {
 	if len(events) != 2 {
 		t.Fatal("noise leaked into events")
 	}
-	if (<-events).Kind != driver.Reasoning || (<-events).Kind != driver.Working {
-		t.Fatal("event classification failed")
+	if e := <-events; e.Kind != driver.Reasoning {
+		t.Fatal("event classification failed", e)
+	}
+	if e := <-events; e.Kind != driver.Text || e.Text != "draft" {
+		t.Fatal("text deltas must stream", e)
 	}
 }
 

@@ -1,0 +1,14 @@
+{
+  "schema": "agent/v1/turn.schema.json",
+  "value": {
+    "type": "turn",
+    "data": {
+      "turnType": "event",
+      "turnId": "7",
+      "contextKey": "event:7",
+      "conversation": {"id": "4", "conversationType": "direct"},
+      "event": {"type": "task.started"},
+      "prompt": {"message": "event"}
+    }
+  }
+}

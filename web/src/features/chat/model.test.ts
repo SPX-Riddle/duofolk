@@ -79,7 +79,7 @@ describe('versioned message merging', () => {
     expect(s.turns['20'].state).toBe('cancelled');
     expect(terminal(s.turns['20'])).toBe(true);
   });
-  it('keeps reply and thinking sequence spaces independent and supports replace', () => {
+  it('keeps reply and thinking sequence spaces independent and supports replace and reset', () => {
     const s = emptyConversation();
     putTurn(s, turn());
     const base = {
@@ -91,16 +91,18 @@ describe('versioned message merging', () => {
       streamSeq: '1',
       text: 'A',
     };
-    mergeStream(s, { ...base, kind: 'reply' }, 100);
-    mergeStream(s, { ...base, kind: 'thinking', text: 'secret' }, 100);
-    mergeStream(s, { ...base, kind: 'reply', streamSeq: '3', text: 'C' }, 100);
+    mergeStream(s, { ...base, streamType: 'reply' }, 100);
+    mergeStream(s, { ...base, streamType: 'thinking', text: 'secret' }, 100);
+    mergeStream(s, { ...base, streamType: 'reply', streamSeq: '3', text: 'C' }, 100);
     expect(s.streams['20'].reply).toMatchObject({ text: 'AC', gap: true });
     mergeStream(
       s,
-      { ...base, kind: 'reply', streamSeq: '4', operation: 'replace', text: 'ABC' },
+      { ...base, streamType: 'reply', streamSeq: '4', operation: 'replace', text: 'ABC' },
       100,
     );
     expect(s.streams['20'].reply).toMatchObject({ text: 'ABC', gap: false });
+    mergeStream(s, { ...base, streamType: 'reply', streamSeq: '5', reset: true, text: 'new' }, 100);
+    expect(s.streams['20'].reply).toMatchObject({ text: 'new', gap: false });
     expect(s.streams['20'].thinking?.text).toBe('secret');
   });
   it('ignores duplicate and late streams after formal result or terminal state', () => {
@@ -113,7 +115,7 @@ describe('versioned message merging', () => {
         turnId: '20',
         agentId: '3',
         triggerMessageId: '10',
-        kind: 'reply',
+        streamType: 'reply',
         operation: 'append',
         streamSeq: '999',
         text: 'late',
@@ -132,7 +134,7 @@ describe('versioned message merging', () => {
           turnId: id,
           agentId: id,
           triggerMessageId: '10',
-          kind: 'reply',
+          streamType: 'reply',
           operation: 'replace',
           streamSeq: '1',
           text: '😀abc',
@@ -154,7 +156,7 @@ describe('versioned message merging', () => {
         turnId: '20',
         agentId: '3',
         triggerMessageId: '10',
-        kind: 'reply',
+        streamType: 'reply',
         operation: 'append',
         streamSeq: '1',
         text: 'a',
@@ -177,7 +179,7 @@ describe('versioned message merging', () => {
         turnId: '20',
         agentId: '3',
         triggerMessageId: '10',
-        kind: 'reply',
+        streamType: 'reply',
         operation: 'append',
         streamSeq: '1',
         text: 'a',

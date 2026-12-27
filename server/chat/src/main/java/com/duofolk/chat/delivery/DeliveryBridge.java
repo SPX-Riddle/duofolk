@@ -25,6 +25,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static com.duofolk.chat.delivery.DeliveryValues.outsideTransaction;
 import static com.duofolk.chat.messaging.ChatValues.fail;
@@ -238,13 +239,17 @@ public class DeliveryBridge implements TurnBridge {
         }
         // The connection checked the Agent's account record for this frame; turnResult rechecks its authority.
         switch (type) {
-            case "ack" ->
+            case "ack" -> {
+                if (!"chat".equals(TurnResults.string(data, "turnType"))) {
+                    throw fail("INVALID_MESSAGE");
+                }
                 worker.getObject()
                         .acked(
                                 agent,
                                 connection,
                                 id(TurnResults.string(data, "conversationId")),
                                 id(TurnResults.string(data, "turnId")));
+            }
             case "runtimeStatus" -> runtimes.update(agent, data);
             case "deliveryAvailable" ->
                 worker.getObject()
@@ -256,6 +261,9 @@ public class DeliveryBridge implements TurnBridge {
                                                 id(data.get("conversationId").toString()))
                                         : null);
             case "turnResult" -> {
+                if (!"chat".equals(TurnResults.string(data, "turnType"))) {
+                    throw fail("INVALID_MESSAGE");
+                }
                 long c = id(TurnResults.string(data, "conversationId"));
                 long t = id(TurnResults.string(data, "turnId"));
                 var result = TurnResults.parse(data, json);
@@ -296,8 +304,17 @@ public class DeliveryBridge implements TurnBridge {
         var result = new ArrayList<TurnRef>();
         for (Object item : list) {
             var ref = TurnResults.object(item);
-            result.add(
-                    new TurnRef(id(TurnResults.string(ref, "conversationId")), id(TurnResults.string(ref, "turnId"))));
+            String type = TurnResults.string(ref, "turnType");
+            if (!Set.of("chat", "event").contains(type)) {
+                throw fail("INVALID_MESSAGE");
+            }
+            boolean hasConversation = ref.containsKey("conversationId");
+            String conversation = hasConversation ? TurnResults.string(ref, "conversationId") : null;
+            if ("chat".equals(type) && !hasConversation || "event".equals(type) && hasConversation) {
+                throw fail("INVALID_MESSAGE");
+            }
+            result.add(new TurnRef(
+                    type, conversation == null ? null : id(conversation), id(TurnResults.string(ref, "turnId"))));
         }
         return result;
     }

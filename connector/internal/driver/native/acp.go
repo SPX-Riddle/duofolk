@@ -37,6 +37,13 @@ type ACP struct {
 	// replaced at the next Start that finds no turn in Run, so a running turn is not cut off.
 	stale   bool
 	running atomic.Int32
+	detail  string
+	// starting and opening are the start and the session opens in progress. They run outside mu,
+	// so a slow runtime never holds up the Agent's other conversations; see flight.
+	starting *flight[driver.Info]
+	opening  map[string]*flight[*acpSession]
+	// generation changes with every Stop, so a start that finishes after it is thrown away.
+	generation int
 }
 type acpRPC interface {
 	Call(context.Context, string, any, any) error
@@ -69,67 +76,106 @@ type acpSession struct {
 // busyRetryWait is how long a prompt rejected with the profile's BusyCode waits before it is sent again.
 var busyRetryWait = 2 * time.Second
 
-// Start starts the runtime process, negotiates capabilities and returns its version.
+// Start starts the runtime process, negotiates capabilities and returns its version. Concurrent
+// turns share one start, and each stops waiting for it at its own deadline.
 func (a *ACP) Start(ctx context.Context) (driver.Info, error) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if a.client != nil {
-		select {
-		case <-a.client.Done():
-		default:
-			// Until the turns of the old configuration finish, new turns join that process.
-			if !a.stale || a.running.Load() > 0 {
-				return a.info, nil
+	lifecycle := -1
+	for {
+		a.mu.Lock()
+		if err := lifecycleOf(&lifecycle, a.generation); err != nil {
+			a.mu.Unlock()
+			return driver.Info{}, err
+		}
+		if a.client != nil {
+			select {
+			case <-a.client.Done():
+			default:
+				// Until the turns of the old configuration finish, new turns join that process.
+				if !a.stale || a.running.Load() > 0 {
+					info := a.info
+					a.mu.Unlock()
+					return info, nil
+				}
 			}
-			_ = a.client.Close()
 		}
-		a.client = nil
-		a.live = nil
-		if a.cleanup != nil {
-			a.cleanup()
-			a.cleanup = nil
+		call := a.starting
+		if call == nil {
+			call = newFlight[driver.Info]()
+			a.starting = call
+			old, cleanup := a.client, a.cleanup
+			a.client, a.cleanup, a.live = nil, nil, nil
+			a.stale = false
+			a.detail = ""
+			opts, mode, generation := a.Options, a.processMode, a.generation
+			launch, done := detach(ctx)
+			go func() {
+				defer done()
+				if old != nil {
+					_ = old.Close()
+				}
+				if cleanup != nil {
+					cleanup()
+				}
+				a.settleStart(launch, call, generation, opts.Agent)(a.launch(launch, opts, mode))
+			}()
+		}
+		a.mu.Unlock()
+		info, retry, err := call.wait(ctx)
+		if !retry {
+			return info, err
 		}
 	}
-	a.stale = false
-	profile, ok := lookupProfile(a.Agent.Runtime)
+}
+
+// acpStarted is a runtime process that finished initialize.
+type acpStarted struct {
+	client               acpRPC
+	cleanup              func()
+	info                 driver.Info
+	load, resume, images bool
+}
+
+func (a *ACP) launch(ctx context.Context, o Options, mode string) (acpStarted, error) {
+	profile, ok := lookupProfile(o.Agent.Runtime)
 	if !ok {
-		return driver.Info{}, protocol.Fail("UNSUPPORTED_RUNTIME", "runtime has no ACP profile")
+		return acpStarted{}, protocol.Fail("UNSUPPORTED_RUNTIME", "runtime has no ACP profile")
 	}
-	v, err := probeVersion(ctx, a.Agent.Runtime, a.Agent.Executable)
+	v, err := probeVersion(ctx, o.Agent.Runtime, o.Agent.Executable)
 	if err != nil {
-		return driver.Info{}, err
+		return acpStarted{}, err
 	}
 	args := append([]string{}, profile.Args...)
-	env := append([]string{}, a.Environment...)
+	env := append([]string{}, o.Environment...)
 	if profile.Hooks.Environment != nil {
 		if env, err = profile.Hooks.Environment(env); err != nil {
-			return driver.Info{}, err
+			return acpStarted{}, err
 		}
 	}
 	var cleanup func()
-	if a.processMode != "" {
-		steps := profile.Modes[a.processMode]
+	if mode != "" {
+		steps := profile.Modes[mode]
 		args = append(args, steps.ProcessArgs...)
 		env = append(env, steps.ProcessEnv...)
 		if profile.Hooks.Launch != nil {
 			var extra []string
-			extra, cleanup, err = profile.Hooks.Launch(a.processMode, a.Agent.Workdir)
+			extra, cleanup, err = profile.Hooks.Launch(mode, o.Agent.Workdir)
 			if err != nil {
-				return driver.Info{}, err
+				return acpStarted{}, err
 			}
-			defer func() {
-				if a.client == nil {
-					cleanup()
-				}
-			}()
 			args = append(args, extra...)
 		}
 	}
+	fail := func(err error) (acpStarted, error) {
+		if cleanup != nil {
+			cleanup()
+		}
+		return acpStarted{}, err
+	}
 	// The runtime process outlives Start (the caller's ctx is only the startup probe), and the ctx given to
 	// process.Start would kill it when it ends; Stop closes the process instead.
-	p, err := a.start(context.Background(), args, env)
+	p, err := o.start(context.Background(), args, env)
 	if err != nil {
-		return driver.Info{}, err
+		return fail(err)
 	}
 	client := rpc.New(p, true)
 	client.SetRequests(func(request rpc.Message) { a.request(client, profile, request) })
@@ -168,16 +214,46 @@ func (a *ACP) Start(ctx context.Context) (driver.Info, error) {
 	}
 	if err != nil {
 		_ = client.Close()
-		return driver.Info{}, err
+		return fail(err)
 	}
-	a.client = client
-	a.cleanup = cleanup
-	a.load = response.AgentCapabilities.LoadSession
-	a.resume = len(response.AgentCapabilities.SessionCapabilities.Resume) > 0 &&
-		string(response.AgentCapabilities.SessionCapabilities.Resume) != "null"
-	a.images = response.AgentCapabilities.PromptCapabilities.Image
-	a.info = driver.Info{Version: v, LoggedIn: true}
-	return a.info, nil
+	resume := response.AgentCapabilities.SessionCapabilities.Resume
+	return acpStarted{
+		client:  client,
+		cleanup: cleanup,
+		info:    driver.Info{Version: v, LoggedIn: true},
+		load:    response.AgentCapabilities.LoadSession,
+		resume:  len(resume) > 0 && string(resume) != "null",
+		images:  response.AgentCapabilities.PromptCapabilities.Image,
+	}, nil
+}
+
+// settleStart records the outcome of a start and wakes the turns waiting for it.
+func (a *ACP) settleStart(ctx context.Context, call *flight[driver.Info], generation int, agent config.Agent) func(acpStarted, error) {
+	return func(started acpStarted, err error) {
+		a.mu.Lock()
+		// Stop drops the start in progress; a later Start may already run its own.
+		if a.starting == call {
+			a.starting = nil
+		}
+		// A start that a Stop overtook reports the Stop, whatever else ended it.
+		if a.generation != generation {
+			started.info, err = driver.Info{}, errStopped
+		} else if err == nil {
+			a.client, a.cleanup, a.info = started.client, started.cleanup, started.info
+			a.load, a.resume, a.images = started.load, started.resume, started.images
+			// Configure ran during the start; the next Start without a running turn relaunches.
+			a.stale = a.Agent != agent
+			started.client = nil
+		}
+		a.mu.Unlock()
+		if started.client != nil {
+			_ = started.client.Close()
+			if started.cleanup != nil {
+				started.cleanup()
+			}
+		}
+		call.finish(ctx, started.info, err)
+	}
 }
 
 // acpAuthRequired is the ACP error code for a request that needs a login.
@@ -283,40 +359,105 @@ func (a *ACP) permission(client acpResponder, request rpc.Message) {
 }
 
 // OpenSession returns the session for key: the live one when it still matches, else a new or resumed one.
+// Sessions of different keys open at the same time; a second open of the same key waits for the first.
 func (a *ACP) OpenSession(ctx context.Context, key, mode string) (driver.Session, error) {
+	lifecycle := -1
+	for {
+		a.mu.Lock()
+		if err := lifecycleOf(&lifecycle, a.generation); err != nil {
+			a.mu.Unlock()
+			return nil, err
+		}
+		client := a.client
+		if client == nil {
+			a.mu.Unlock()
+			return nil, fmt.Errorf("ACP runtime is not started")
+		}
+		if s := a.live[key]; s != nil && s.client == client && s.mode == mode {
+			a.mu.Unlock()
+			return s, nil
+		}
+		call := a.opening[key]
+		if call == nil {
+			call = newFlight[*acpSession]()
+			if a.opening == nil {
+				a.opening = map[string]*flight[*acpSession]{}
+			}
+			a.opening[key] = call
+			started := acpStarted{client: client, load: a.load, resume: a.resume, images: a.images}
+			opts, lifecycle := a.Options, a.generation
+			// Generation takes only the mapping's generation lock, never one held during a write.
+			generation := opts.Sessions.Generation(key)
+			open, done := detach(ctx)
+			go func() {
+				defer done()
+				s, warning, err := a.openSession(open, opts, started, key, mode, generation)
+				a.settleOpen(open, key, call, lifecycle, s, warning, err)
+			}()
+		}
+		a.mu.Unlock()
+		s, retry, err := call.wait(ctx)
+		switch {
+		case retry, errors.Is(err, errDiscarded):
+		case err != nil:
+			return nil, err
+		case s.mode == mode:
+			return s, nil
+		}
+	}
+}
+
+// settleOpen records an opened session as live and wakes the turns waiting for it.
+func (a *ACP) settleOpen(ctx context.Context, key string, call *flight[*acpSession], lifecycle int, s *acpSession, warning string, err error) {
 	a.mu.Lock()
-	defer a.mu.Unlock()
-	s, err := a.openSession(ctx, key, mode)
+	// Stop and Discard remove the open, so an open that is no longer current changes nothing.
+	current := a.opening[key] == call
+	if current {
+		delete(a.opening, key)
+	}
+	// A stopped lifecycle wins over any other end: its waiters must not open again in the next one.
+	switch {
+	case a.generation != lifecycle:
+		err = errStopped
+	case err != nil:
+	case !current:
+		err = errDiscarded
+	}
+	if err == nil && s.client == a.client {
+		a.sessions.Store(s.id, s)
+		if a.live == nil {
+			a.live = map[string]*acpSession{}
+		}
+		a.live[key] = s
+		a.detail = warning
+	}
 	if notLoggedIn(err) {
 		// The process started before the login; the next Start checks again with a new one.
 		a.stale = true
 	}
-	return s, err
+	a.mu.Unlock()
+	call.finish(ctx, s, err)
 }
 
-func (a *ACP) openSession(ctx context.Context, key, mode string) (driver.Session, error) {
-	if a.client == nil {
-		return nil, fmt.Errorf("ACP runtime is not started")
-	}
-	profile, _ := lookupProfile(a.Agent.Runtime)
+// openSession restores or creates the native session of key. It runs outside a.mu.
+func (a *ACP) openSession(ctx context.Context, o Options, started acpStarted, key, mode string, generation store.Generation) (*acpSession, string, error) {
+	profile, _ := lookupProfile(o.Agent.Runtime)
 	steps, ok := profile.Modes[mode]
 	if !ok {
-		return nil, unsupportedMode()
+		return nil, "", unsupportedMode()
 	}
-	if s := a.live[key]; s != nil && s.client == a.client && s.mode == mode {
-		return s, nil
-	}
-	mapping, exists := a.Sessions.Get(key)
+	client := started.client
+	mapping, exists := o.Sessions.Get(key)
 	restored := exists && profile.Hooks.RestoreByKey
 	prep := acpSessionPrep{RuntimeKey: mapping.RuntimeKey}
 	if profile.Hooks.BeforeSession != nil {
 		var err error
-		if prep, err = profile.Hooks.BeforeSession(ctx, a.Options, mapping, exists, mode); err != nil {
-			return nil, err
+		if prep, err = profile.Hooks.BeforeSession(ctx, o, mapping, exists, mode); err != nil {
+			return nil, "", err
 		}
 	}
 	runtimeKey := prep.RuntimeKey
-	params := map[string]any{"cwd": a.Agent.Workdir, "mcpServers": []any{}}
+	params := map[string]any{"cwd": o.Agent.Workdir, "mcpServers": []any{}}
 	if runtimeKey != "" {
 		params["_meta"] = map[string]string{"sessionKey": runtimeKey}
 	}
@@ -324,26 +465,26 @@ func (a *ACP) openSession(ctx context.Context, key, mode string) (driver.Session
 	var err error
 	if exists {
 		params["sessionId"] = mapping.ID
-		if !profile.Hooks.RestoreByKey && a.resume {
-			err = acpCall(ctx, a.client, "session/resume", params, &raw)
+		if !profile.Hooks.RestoreByKey && started.resume {
+			err = acpCall(ctx, client, "session/resume", params, &raw)
 		} else {
 			err = &rpc.Error{Code: -32601, Message: "resume unsupported"}
 		}
-		if a.load && RuntimeRejected(err) {
-			err = acpCall(ctx, a.client, "session/load", params, &raw)
+		if started.load && RuntimeRejected(err) {
+			err = acpCall(ctx, client, "session/load", params, &raw)
 		}
 		// A runtime that answered with an error cannot restore this session; start a new one.
 		if err != nil && !RuntimeRejected(err) {
-			return nil, err
+			return nil, "", err
 		}
 	}
 	if !exists || err != nil {
 		delete(params, "sessionId")
-		err = acpCall(ctx, a.client, "session/new", params, &raw)
+		err = acpCall(ctx, client, "session/new", params, &raw)
 		exists = false
 	}
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	// Only the session ID is required; a field in an unexpected shape must not fail the session.
 	var response acpSessionResponse
@@ -352,10 +493,14 @@ func (a *ACP) openSession(ctx context.Context, key, mode string) (driver.Session
 		response.SessionID = mapping.ID
 	}
 	if response.SessionID == "" {
-		return nil, fmt.Errorf("ACP runtime returned no session ID")
+		return nil, "", fmt.Errorf("ACP runtime returned no session ID")
 	}
-	if err = a.applyMode(ctx, response, steps); err != nil {
-		return nil, err
+	warnings, err := applyMode(ctx, client, response, steps, mode)
+	if err != nil {
+		return nil, "", err
+	}
+	if prep.Warning != "" {
+		warnings = append([]string{prep.Warning}, warnings...)
 	}
 	model := response.model()
 	if model == "" {
@@ -364,25 +509,24 @@ func (a *ACP) openSession(ctx context.Context, key, mode string) (driver.Session
 	s := &acpSession{
 		runtimeKey: runtimeKey,
 		owner:      a,
-		client:     a.client,
+		client:     client,
 		id:         response.SessionID,
 		key:        key,
 		mode:       mode,
 		model:      model,
-		images:     a.images && profile.Images == imagesNative,
+		images:     started.images && profile.Images == imagesNative,
 		profile:    profile,
 		started:    exists || restored,
 		rejected:   make(chan struct{}, 1),
 	}
-	a.sessions.Store(s.id, s)
-	if a.live == nil {
-		a.live = map[string]*acpSession{}
+	stored, err := o.Sessions.PutIf(key, store.Mapping{RuntimeKey: s.runtimeKey, ID: s.id}, generation)
+	if err != nil {
+		return nil, "", err
 	}
-	a.live[key] = s
-	if err = a.Sessions.Put(key, store.Mapping{RuntimeKey: s.runtimeKey, ID: s.id}); err != nil {
-		return nil, err
+	if !stored {
+		return nil, "", errDiscarded
 	}
-	return s, nil
+	return s, strings.Join(warnings, "; "), nil
 }
 
 type acpSessionResponse struct {
@@ -447,39 +591,61 @@ func (r acpSessionResponse) offersMode(id string) bool {
 
 // applyMode runs the steps of a run mode. A missing mode ID or value fails instead of falling back
 // to the runtime's default, so a renamed mode cannot silently widen permissions.
-func (a *ACP) applyMode(ctx context.Context, response acpSessionResponse, steps acpMode) error {
+func applyMode(ctx context.Context, client acpRPC, response acpSessionResponse, steps acpMode, mode string) ([]string, error) {
+	var warnings []string
 	for _, option := range steps.ConfigOptions {
 		if !response.offersOption(option.ID, option.Value) {
-			return protocol.Fail("UNSUPPORTED_RUNTIME", "the runtime does not offer the session setting "+option.ID+"="+option.Value)
+			if mode == "full" {
+				warnings = append(warnings, "full mode skipped unsupported setting "+option.ID+"="+option.Value)
+				continue
+			}
+			return nil, protocol.Fail("UNSUPPORTED_RUNTIME", "the runtime does not offer the session setting "+option.ID+"="+option.Value)
 		}
 		params := map[string]string{"sessionId": response.SessionID, "configId": option.ID, "value": option.Value}
-		if err := acpCall(ctx, a.client, "session/set_config_option", params, nil); err != nil {
-			return err
+		if err := acpCall(ctx, client, "session/set_config_option", params, nil); err != nil {
+			return nil, err
 		}
 	}
 	if steps.SessionMode == "" {
-		return nil
+		return warnings, nil
 	}
 	if !response.offersMode(steps.SessionMode) {
-		return protocol.Fail("UNSUPPORTED_RUNTIME", "the runtime does not offer the session mode "+steps.SessionMode)
+		if mode == "full" {
+			warnings = append(warnings, "full mode skipped unsupported mode "+steps.SessionMode)
+			return warnings, nil
+		}
+		return nil, protocol.Fail("UNSUPPORTED_RUNTIME", "the runtime does not offer the session mode "+steps.SessionMode)
 	}
-	return acpCall(ctx, a.client, "session/set_mode", map[string]string{"sessionId": response.SessionID, "modeId": steps.SessionMode}, nil)
+	return warnings, acpCall(ctx, client, "session/set_mode", map[string]string{"sessionId": response.SessionID, "modeId": steps.SessionMode}, nil)
 }
 
-// Stop closes the runtime process.
-func (a *ACP) Stop(context.Context) error {
+// RuntimeDetail returns the latest non-fatal degradation recorded while opening a session.
+func (a *ACP) RuntimeDetail() string {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.client == nil {
+	return a.detail
+}
+
+// Stop closes the runtime process. A start or an open still in progress is thrown away when it
+// finishes, and a turn waiting for it gets no session; the next Start begins a new lifecycle. The
+// mappings stored so far stay, so that lifecycle resumes the sessions.
+func (a *ACP) Stop(context.Context) error {
+	a.mu.Lock()
+	a.generation++
+	client, cleanup := a.client, a.cleanup
+	a.client, a.cleanup, a.live = nil, nil, nil
+	a.starting, a.opening = nil, nil
+	a.stale = false
+	a.mu.Unlock()
+	if a.Sessions != nil {
+		a.Sessions.Invalidate()
+	}
+	if client == nil {
 		return nil
 	}
-	err := a.client.Close()
-	a.client = nil
-	a.live = nil
-	a.stale = false
-	if a.cleanup != nil {
-		a.cleanup()
-		a.cleanup = nil
+	err := client.Close()
+	if cleanup != nil {
+		cleanup()
 	}
 	return err
 }
@@ -511,10 +677,17 @@ func (a *ACP) forget(s *acpSession, relaunch bool) {
 
 // Discard drops the session of key. The process keeps running the Agent's other sessions.
 func (a *ACP) Discard(key string) error {
+	a.drop(key)
+	return a.Sessions.Delete(key)
+}
+
+// drop forgets key's live session and its open in progress, without waiting for that open: its
+// late session is thrown away, see settleOpen and Sessions.PutIf.
+func (a *ACP) drop(key string) {
 	a.mu.Lock()
 	delete(a.live, key)
+	delete(a.opening, key)
 	a.mu.Unlock()
-	return a.Sessions.Delete(key)
 }
 func (s *acpSession) run(ctx context.Context, input driver.Input, events chan<- driver.Event) (driver.Outcome, error) {
 	s.mu.Lock()
@@ -532,6 +705,10 @@ func (s *acpSession) run(ctx context.Context, input driver.Input, events chan<- 
 	var mu sync.Mutex
 	tools := map[string]bool{}
 	out := driver.Outcome{Model: s.model}
+	// The reply is the last assistant message; earlier ones and text before a tool call move to
+	// the reasoning, see draft.
+	var reply draft
+	messageID := ""
 	s.client.Handle(s.id, func(message rpc.Message) {
 		if message.Method != "session/update" {
 			return
@@ -564,20 +741,30 @@ func (s *acpSession) run(ctx context.Context, input driver.Input, events chan<- 
 		switch p.Update.SessionUpdate {
 		case "agent_message_chunk":
 			// A chunk without a messageId is the runtime's own notice, not the model's reply.
-			if p.Update.Content.Type == "text" && (!s.profile.TextNeedsMessageID || p.Update.MessageID != "") {
-				if len(p.Update.Content.Text) > protocol.MaxFileBytes-len(out.Text) {
-					select {
-					case overflow <- struct{}{}:
-					default:
-					}
-				} else {
-					out.Text += p.Update.Content.Text
-				}
+			if p.Update.Content.Type != "text" || s.profile.TextNeedsMessageID && p.Update.MessageID == "" {
+				emit(eventCtx, events, driver.Event{Kind: driver.Working})
+				break
 			}
-			emit(eventCtx, events, driver.Event{Kind: driver.Working})
+			if p.Update.MessageID != "" && messageID != "" && p.Update.MessageID != messageID {
+				_ = reply.retire(eventCtx, events)
+				out.Text = ""
+			}
+			if p.Update.MessageID != "" {
+				messageID = p.Update.MessageID
+			}
+			if len(p.Update.Content.Text) > protocol.MaxFileBytes-len(out.Text) {
+				select {
+				case overflow <- struct{}{}:
+				default:
+				}
+				break
+			}
+			out.Text += p.Update.Content.Text
+			reply.add(eventCtx, events, p.Update.Content.Text)
 		case "agent_thought_chunk":
 			emit(eventCtx, events, driver.Event{Kind: driver.Reasoning, Text: p.Update.Content.Text})
 		case "tool_call":
+			_ = reply.retire(eventCtx, events)
 			out.Text = ""
 			if !finishedTool(p.Update.Status) && !tools[p.Update.ToolCallID] {
 				tools[p.Update.ToolCallID] = true
@@ -618,6 +805,7 @@ func (s *acpSession) run(ctx context.Context, input driver.Input, events chan<- 
 		mu.Lock()
 		defer mu.Unlock()
 		out.Text = ""
+		reply.drop(eventCtx, events)
 		for id := range tools {
 			delete(tools, id)
 			emit(eventCtx, events, driver.Event{Kind: driver.Tool, Phase: driver.ToolEnd})

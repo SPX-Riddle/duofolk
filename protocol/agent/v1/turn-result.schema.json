@@ -23,12 +23,13 @@
     "data": {
       "type": "object",
       "required": [
-        "conversationId",
+        "turnType",
         "turnId",
         "outcome",
         "finishedAt"
       ],
       "properties": {
+        "turnType": {"enum": ["chat", "event"]},
         "conversationId": {
           "type": "string",
           "pattern": "^[0-9]+$"
@@ -48,11 +49,7 @@
         "reply": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
-          "required": [
-            "format",
-            "text",
-            "attachmentIds"
-          ],
+          "required": [],
           "properties": {
             "format": {
               "const": "markdown"
@@ -203,6 +200,38 @@
                 }
               ]
             }
+          }
+        },
+        {
+          "if": {"properties": {"turnType": {"const": "chat"}}, "required": ["turnType"]},
+          "then": {"required": ["conversationId"]},
+          "else": {"not": {"required": ["conversationId"]}}
+        },
+        {
+          "if": {"properties": {"turnType": {"const": "chat"}}, "required": ["turnType"]},
+          "then": {
+            "if": {"properties": {"outcome": {"const": "replied"}}, "required": ["outcome"]},
+            "then": {
+              "properties": {
+                "reply": {
+                  "required": ["format", "text", "attachmentIds"]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {"properties": {"turnType": {"const": "event"}}, "required": ["turnType"]},
+          "then": {
+            "properties": {
+              "reply": {
+                "type": "object",
+                "required": ["text"],
+                "properties": {"text": {"type": "string", "minLength": 1}},
+                "additionalProperties": false
+              }
+            },
+            "not": {"required": ["thinking"]}
           }
         }
       ]

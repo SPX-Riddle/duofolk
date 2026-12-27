@@ -1,0 +1,13 @@
+{
+  "schema": "agent/v1/turn-event.schema.json",
+  "value": {
+    "type": "turnEvent",
+    "data": {
+      "turnType": "event",
+      "turnId": "7",
+      "streamType": "text",
+      "streamSeq": "1",
+      "text": "not allowed"
+    }
+  }
+}

@@ -243,9 +243,19 @@ func replayRecording(t *testing.T, kind string, tools bool) {
 		}
 		close(events)
 		open, started := 0, 0
+		// The live preview, rebuilt from the text events and their resets, must end as the reply:
+		// text before a tool call or of an earlier message is reset and moved to the reasoning.
+		preview, reasoning, resets := "", "", 0
 		for event := range events {
-			if kind != "codex" && event.Kind == driver.Text {
-				t.Fatal("unclassified draft was made public")
+			switch {
+			case event.Kind == driver.Text && event.Replace:
+				reasoning += "\x00"
+				preview = event.Text
+				resets++
+			case event.Kind == driver.Text:
+				preview += event.Text
+			case event.Kind == driver.Reasoning:
+				reasoning += event.Text
 			}
 			switch event.Phase {
 			case driver.ToolStart:
@@ -264,6 +274,14 @@ func replayRecording(t *testing.T, kind string, tools bool) {
 		}
 		if tools && started == 0 {
 			t.Fatal("recorded tool run produced no tool start")
+		}
+		// The recordings number each text frame, so only ACP, whose reply is its own chunks,
+		// can compare the preview with the reply; the synthetic replays cover the others.
+		if _, acp := lookupProfile(kind); acp && !recorded.failed && preview != out.Text {
+			t.Fatalf("the preview ended as %q, the reply is %q", preview, out.Text)
+		}
+		if strings.Count(reasoning, "\x00") != resets {
+			t.Fatal("a reset was not preceded by the retired text")
 		}
 	})
 }
