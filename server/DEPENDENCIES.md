@@ -19,9 +19,10 @@ imported BOMs; changing a baseline requires rerunning the compatibility tests.
 
 Security overrides retain the selected stack: Netty 4.2.17.Final, Tomcat 11.0.29,
 Reactor Core 3.8.7, Spring Security Crypto 7.1.1, HttpClient 5.6.4,
-HttpCore 5.4.3, Log4j 2.25.5, Bouncy Castle 1.85 and Commons
-Compress 1.28.0, together with the Framework/Jackson/OTel versions above. These
-were selected from the fixed ranges in OSV advisories, not as a blanket upgrade.
+HttpCore 5.4.3, Log4j 2.25.5, Bouncy Castle 1.85, Commons Compress 1.28.0
+and Eclipse Parsson 1.1.9, together with the Framework/Jackson/OTel versions
+above. The parent POM manages Parsson transitively through the Elasticsearch
+Java client in common, user and chat.
 
 Compatibility settings:
 
