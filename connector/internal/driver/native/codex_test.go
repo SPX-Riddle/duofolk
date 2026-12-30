@@ -16,6 +16,7 @@ import (
 )
 
 type codexReplay struct {
+	completedThread                           string
 	threadID                                  string
 	handler                                   func(rpc.Message)
 	done                                      chan struct{}
@@ -63,7 +64,11 @@ func (r *codexReplay) Call(_ context.Context, method string, params, response an
 		if method == "thread/resume" {
 			id = p["threadId"].(string)
 		}
-		result = map[string]any{"thread": map[string]string{"id": id}, "model": "test-model"}
+		thread := map[string]any{"id": id, "turns": []any{}}
+		if method == "thread/resume" && r.completedThread == id {
+			thread["turns"] = []map[string]string{{"id": "turn-1", "status": "completed"}}
+		}
+		result = map[string]any{"thread": thread, "model": "test-model"}
 	case "turn/start":
 		r.threadID = p["threadId"].(string)
 		r.inputs = append(r.inputs, p["input"].([]map[string]string)[0]["text"])
@@ -86,6 +91,7 @@ func (r *codexReplay) Call(_ context.Context, method string, params, response an
 		status := r.status
 		if status == "" {
 			status = "completed"
+			r.completedThread = r.threadID
 		}
 		r.emit("turn/completed", map[string]any{"turn": map[string]any{"id": "turn-1", "status": status, "error": r.turnError}})
 	case "turn/interrupt":
@@ -129,7 +135,10 @@ func savedSessions(t *testing.T) (*store.Sessions, string) {
 }
 func TestCodexSendsHistoryOnlyToANewThread(t *testing.T) {
 	sessions, path := savedSessions(t)
-	r := &codexReplay{done: make(chan struct{})}
+	if err := sessions.Put("context", store.Mapping{ID: "original-thread", LastTurnID: "turn-1"}); err != nil {
+		t.Fatal(err)
+	}
+	r := &codexReplay{done: make(chan struct{}), completedThread: "original-thread"}
 	c := &Codex{Options: Options{Sessions: sessions}, client: r}
 	input := driver.Input{Message: "# duofolk direct message\nTask", MessageWithHistory: "# duofolk direct message\nHistory\nTask"}
 	session, err := c.OpenSession(context.Background(), "context", "full")

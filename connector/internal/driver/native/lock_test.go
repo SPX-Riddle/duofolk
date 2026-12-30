@@ -53,7 +53,7 @@ func (r *stuckRPC) Call(ctx context.Context, method string, params, response any
 	default:
 		return errors.New("unexpected method " + method)
 	}
-	result := map[string]any{"sessionId": id, "thread": map[string]string{"id": id}, "stopReason": "end_turn"}
+	result := map[string]any{"sessionId": id, "thread": map[string]any{"id": id, "turns": []any{}}, "stopReason": "end_turn"}
 	data, _ := json.Marshal(result)
 	if response == nil {
 		return nil

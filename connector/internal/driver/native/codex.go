@@ -43,6 +43,10 @@ type codexRPC interface {
 	Close() error
 }
 type codexSession struct {
+	retryCancel          context.CancelFunc
+	mapping              store.Mapping
+	generation           store.Generation
+	options              Options
 	permissionDenied     atomic.Bool
 	denied               chan struct{}
 	owner                *Codex
@@ -201,7 +205,7 @@ func (c *Codex) OpenSession(ctx context.Context, key, mode string) (driver.Sessi
 			open, done := detach(ctx)
 			go func() {
 				defer done()
-				s, err := c.openThread(open, opts, client, key, mode, generation)
+				s, err := c.openThread(open, opts, client, key, mode, generation, nil)
 				c.mu.Lock()
 				// Stop and Discard remove the open, so an open that is no longer current changes nothing.
 				current := c.opening[key] == call
@@ -241,8 +245,11 @@ func (c *Codex) OpenSession(ctx context.Context, key, mode string) (driver.Sessi
 }
 
 // openThread resumes or starts the thread of key. It runs outside c.mu.
-func (c *Codex) openThread(ctx context.Context, o Options, client codexRPC, key, mode string, generation store.Generation) (*codexSession, error) {
+func (c *Codex) openThread(ctx context.Context, o Options, client codexRPC, key, mode string, generation store.Generation, expected *store.Mapping) (*codexSession, error) {
 	mapping, exists := o.Sessions.Get(key)
+	if expected != nil && (!exists || *expected != mapping) {
+		return nil, errDiscarded
+	}
 	params := map[string]any{
 		"cwd":            o.Agent.Workdir,
 		"approvalPolicy": "never",
@@ -252,30 +259,23 @@ func (c *Codex) openThread(ctx context.Context, o Options, client codexRPC, key,
 		params["approvalPolicy"] = "untrusted"
 		params["sandbox"] = "read-only"
 	}
-	var response struct {
-		Thread struct {
-			ID string `json:"id"`
-		} `json:"thread"`
-		Model string `json:"model"`
-	}
-	method := "thread/start"
-	if exists {
-		method = "thread/resume"
-		params["threadId"] = mapping.ID
-	}
-	err := client.Call(ctx, method, params, &response)
-	if method == "thread/resume" && RuntimeRejected(err) {
-		delete(params, "threadId")
-		method = "thread/start"
-		err = client.Call(ctx, "thread/start", params, &response)
-	}
+	response, fresh, err := restoreThread(ctx, o, client, params, mapping, exists)
 	if err != nil {
 		return nil, err
 	}
 	if response.Thread.ID == "" {
 		return nil, protocol.Fail("RUNTIME_CRASHED", "codex returned no thread ID")
 	}
-	stored, err := o.Sessions.PutIf(key, store.Mapping{ID: response.Thread.ID}, generation)
+	if fresh {
+		mapping = store.Mapping{}
+	}
+	mapping.ID = response.Thread.ID
+	var stored bool
+	if expected != nil {
+		stored, err = o.Sessions.ReplaceIf(key, *expected, mapping, generation)
+	} else {
+		stored, err = o.Sessions.PutIf(key, mapping, generation)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -283,14 +283,17 @@ func (c *Codex) openThread(ctx context.Context, o Options, client codexRPC, key,
 		return nil, errDiscarded
 	}
 	return &codexSession{
-		owner:   c,
-		client:  client,
-		id:      response.Thread.ID,
-		key:     key,
-		mode:    mode,
-		model:   response.Model,
-		denied:  make(chan struct{}, 1),
-		started: method == "thread/resume",
+		owner:      c,
+		client:     client,
+		id:         response.Thread.ID,
+		key:        key,
+		mode:       mode,
+		model:      response.Model,
+		denied:     make(chan struct{}, 1),
+		started:    !fresh,
+		mapping:    mapping,
+		generation: generation,
+		options:    o.sessionOptions(),
 	}, nil
 }
 
@@ -330,7 +333,29 @@ func (s *codexSession) Run(ctx context.Context, input driver.Input, events chan<
 	}
 	s.owner.running.Add(1)
 	defer s.owner.running.Add(-1)
+	retryCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	s.mu.Lock()
+	s.turn = ""
+	s.retryCancel = cancel
+	s.mu.Unlock()
+	defer func() { s.mu.Lock(); s.retryCancel = nil; s.mu.Unlock() }()
 	out, err := s.run(ctx, input, events)
+	if errors.Is(err, errThreadUnavailable) && retryCtx.Err() == nil {
+		next, openErr := s.reopen(retryCtx)
+		if openErr != nil {
+			s.owner.forget(s)
+			return out, openErr
+		}
+		if retryCtx.Err() != nil {
+			return out, retryCtx.Err()
+		}
+		out, err = next.run(retryCtx, input, events)
+		if err != nil && retryCtx.Err() == nil {
+			s.owner.forget(next)
+		}
+		return out, err
+	}
 	if err != nil && ctx.Err() == nil {
 		s.owner.forget(s)
 	}
@@ -390,6 +415,9 @@ func (s *codexSession) run(ctx context.Context, input driver.Input, events chan<
 			// The request may have reached the runtime without a response, leaving a turn this
 			// connector cannot address; the thread is given up.
 			return driver.Outcome{}, errors.Join(err, driver.ErrStopUnconfirmed)
+		}
+		if startRejected(err, s.id) && !s.permissionDenied.Load() && len(notifications) == 0 {
+			return driver.Outcome{}, errors.Join(errThreadUnavailable, err)
 		}
 		return driver.Outcome{}, err
 	}
@@ -526,6 +554,9 @@ func (s *codexSession) run(ctx context.Context, input driver.Input, events chan<
 					return out, protocol.Fail("PERMISSION_DENIED", "runtime requested unattended approval")
 				}
 				out.Cancelled = p.Turn.Status == "interrupted"
+				if p.Turn.Status == "completed" && p.Turn.ID != "" {
+					s.checkpoint(p.Turn.ID)
+				}
 				if p.Turn.Status == "failed" {
 					return out, protocol.Fail("RUNTIME_CRASHED", codexTurnError(p.Turn.Error))
 				}
@@ -622,6 +653,9 @@ func (s *codexSession) terminate(ctx context.Context, items map[string]bool) {
 func (s *codexSession) Cancel(ctx context.Context) error {
 	s.mu.Lock()
 	turn := s.turn
+	if turn == "" && s.retryCancel != nil {
+		s.retryCancel()
+	}
 	s.mu.Unlock()
 	if turn == "" {
 		return nil
