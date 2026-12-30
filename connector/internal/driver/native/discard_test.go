@@ -60,7 +60,7 @@ func (r *orderedRPC) Call(ctx context.Context, method string, params, response a
 		if thread, ok := p["threadId"].(string); ok {
 			id = thread
 		}
-		data, _ := json.Marshal(map[string]any{"thread": map[string]string{"id": id}})
+		data, _ := json.Marshal(map[string]any{"thread": map[string]any{"id": id, "turns": []any{}}})
 		return json.Unmarshal(data, response)
 	}
 	if method != "session/new" && method != "thread/start" {
@@ -90,7 +90,7 @@ func (r *orderedRPC) Call(ctx context.Context, method string, params, response a
 		prefix = "s"
 	}
 	id := fmt.Sprintf("%s%d", prefix, n)
-	data, _ := json.Marshal(map[string]any{"sessionId": id, "thread": map[string]string{"id": id}})
+	data, _ := json.Marshal(map[string]any{"sessionId": id, "thread": map[string]any{"id": id, "turns": []any{}}})
 	return json.Unmarshal(data, response)
 }
 func (r *orderedRPC) Notify(string, any) error         { return nil }

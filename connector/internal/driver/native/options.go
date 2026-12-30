@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"os/exec"
 	"regexp"
 	"strconv"
@@ -26,6 +27,7 @@ var stopConfirmWait = 5 * time.Second
 
 // Options holds what every native driver needs to start a runtime.
 type Options struct {
+	Logger      *slog.Logger
 	Agent       config.Agent
 	Environment []string
 	// DataDir is the Agent's private connector directory; only the test driver writes to it.
@@ -33,6 +35,18 @@ type Options struct {
 	Sessions *store.Sessions
 	Stderr   io.Writer
 	Trace    func(processID, direction string, frame []byte)
+}
+
+// Session snapshots should not retain the launch environment.
+func (o Options) sessionOptions() Options {
+	return Options{Logger: o.Logger, Sessions: o.Sessions, Agent: config.Agent{Runtime: o.Agent.Runtime, Workdir: o.Agent.Workdir}}
+}
+
+// Only fixed labels go to the service log. RPC errors can include prompts and paths.
+func (o Options) recovery(reason, action string) {
+	if o.Logger != nil {
+		o.Logger.Info("native session recovery", "runtime", o.Agent.Runtime, "reason", reason, "action", action)
+	}
 }
 
 func (o Options) start(ctx context.Context, args []string, env []string) (*process.Process, error) {

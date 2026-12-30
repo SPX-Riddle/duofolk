@@ -236,7 +236,7 @@ func (d *Daemon) runUnit(ctx context.Context, c config.Config, u *unit) {
 	stderr := &logx.Writer{Directory: filepath.Join(d.Home, "logs", "agents"), Prefix: a.ID + "-", Secrets: []string{token}}
 	d.clean("agent logs", stderr.Clean)
 	driver, err := runtimes.New(
-		native.Options{Agent: a, Environment: config.Environment(c, a, token), Sessions: sessions, DataDir: dir, Stderr: stderr},
+		native.Options{Agent: a, Environment: config.Environment(c, a, token), Sessions: sessions, DataDir: dir, Stderr: stderr, Logger: d.logger.With("agentId", a.ID)},
 	)
 	if err != nil {
 		u.setState("notReady", err.Error())

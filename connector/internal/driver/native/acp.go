@@ -53,6 +53,11 @@ type acpRPC interface {
 	Close() error
 }
 type acpSession struct {
+	generation           store.Generation
+	workdir              string
+	canResume            bool
+	recoverCancel        context.CancelFunc
+	logRecovery          func(string, string)
 	runtimeKey           string
 	images               bool
 	profile              acpProfile
@@ -68,9 +73,8 @@ type acpSession struct {
 	// own: OpenClaw does so when the model answers with its silent-reply marker NO_REPLY.
 	cancelRequested atomic.Bool
 	// While the runtime runs a turn of its own, the prompt waits between retries (waiting); Cancel
-	// sets halted and closes halt to end the wait. Guarded by mu and reset by each run.
+	// sets halted and cancels the wait. Guarded by mu and reset by each run.
 	waiting, halted bool
-	halt            chan struct{}
 }
 
 // busyRetryWait is how long a prompt rejected with the profile's BusyCode waits before it is sent again.
@@ -391,7 +395,7 @@ func (a *ACP) OpenSession(ctx context.Context, key, mode string) (driver.Session
 			open, done := detach(ctx)
 			go func() {
 				defer done()
-				s, warning, err := a.openSession(open, opts, started, key, mode, generation)
+				s, warning, err := a.openSession(open, opts, started, key, mode, generation, nil)
 				a.settleOpen(open, key, call, lifecycle, s, warning, err)
 			}()
 		}
@@ -440,7 +444,7 @@ func (a *ACP) settleOpen(ctx context.Context, key string, call *flight[*acpSessi
 }
 
 // openSession restores or creates the native session of key. It runs outside a.mu.
-func (a *ACP) openSession(ctx context.Context, o Options, started acpStarted, key, mode string, generation store.Generation) (*acpSession, string, error) {
+func (a *ACP) openSession(ctx context.Context, o Options, started acpStarted, key, mode string, generation store.Generation, replace *store.Mapping) (*acpSession, string, error) {
 	profile, _ := lookupProfile(o.Agent.Runtime)
 	steps, ok := profile.Modes[mode]
 	if !ok {
@@ -448,6 +452,12 @@ func (a *ACP) openSession(ctx context.Context, o Options, started acpStarted, ke
 	}
 	client := started.client
 	mapping, exists := o.Sessions.Get(key)
+	if replace != nil {
+		if !exists || mapping != *replace {
+			return nil, "", errDiscarded
+		}
+		mapping, exists = store.Mapping{}, false
+	}
 	restored := exists && profile.Hooks.RestoreByKey
 	prep := acpSessionPrep{RuntimeKey: mapping.RuntimeKey}
 	if profile.Hooks.BeforeSession != nil {
@@ -465,14 +475,7 @@ func (a *ACP) openSession(ctx context.Context, o Options, started acpStarted, ke
 	var err error
 	if exists {
 		params["sessionId"] = mapping.ID
-		if !profile.Hooks.RestoreByKey && started.resume {
-			err = acpCall(ctx, client, "session/resume", params, &raw)
-		} else {
-			err = &rpc.Error{Code: -32601, Message: "resume unsupported"}
-		}
-		if started.load && RuntimeRejected(err) {
-			err = acpCall(ctx, client, "session/load", params, &raw)
-		}
+		err = restoreACP(ctx, o, started, profile, params, &raw)
 		// A runtime that answered with an error cannot restore this session; start a new one.
 		if err != nil && !RuntimeRejected(err) {
 			return nil, "", err
@@ -507,19 +510,32 @@ func (a *ACP) openSession(ctx context.Context, o Options, started acpStarted, ke
 		model = prep.Model
 	}
 	s := &acpSession{
-		runtimeKey: runtimeKey,
-		owner:      a,
-		client:     client,
-		id:         response.SessionID,
-		key:        key,
-		mode:       mode,
-		model:      model,
-		images:     started.images && profile.Images == imagesNative,
-		profile:    profile,
-		started:    exists || restored,
-		rejected:   make(chan struct{}, 1),
+		generation:  generation,
+		workdir:     o.Agent.Workdir,
+		canResume:   started.resume,
+		logRecovery: o.sessionOptions().recovery,
+		runtimeKey:  runtimeKey,
+		owner:       a,
+		client:      client,
+		id:          response.SessionID,
+		key:         key,
+		mode:        mode,
+		model:       model,
+		images:      started.images && profile.Images == imagesNative,
+		profile:     profile,
+		started:     exists || restored,
+		rejected:    make(chan struct{}, 1),
 	}
-	stored, err := o.Sessions.PutIf(key, store.Mapping{RuntimeKey: s.runtimeKey, ID: s.id}, generation)
+	var stored bool
+	next := store.Mapping{RuntimeKey: s.runtimeKey, ID: s.id}
+	if replace != nil {
+		if next.ID == replace.ID {
+			return nil, "", errors.New("runtime returned the occupied session")
+		}
+		stored, err = o.Sessions.ReplaceIf(key, *replace, next, generation)
+	} else {
+		stored, err = o.Sessions.PutIf(key, next, generation)
+	}
 	if err != nil {
 		return nil, "", err
 	}
@@ -657,6 +673,9 @@ func (s *acpSession) Run(ctx context.Context, input driver.Input, events chan<- 
 	s.owner.running.Add(1)
 	defer s.owner.running.Add(-1)
 	out, err := s.run(ctx, input, events)
+	if errors.Is(err, errWriterBusy) && ctx.Err() == nil && !s.cancelRequested.Load() {
+		out, err = s.runFresh(ctx, input, events)
+	}
 	if err != nil && ctx.Err() == nil {
 		s.owner.forget(s, notLoggedIn(err))
 	}
@@ -692,7 +711,7 @@ func (a *ACP) drop(key string) {
 func (s *acpSession) run(ctx context.Context, input driver.Input, events chan<- driver.Event) (driver.Outcome, error) {
 	s.mu.Lock()
 	s.denials = 0
-	s.waiting, s.halted, s.halt = false, false, make(chan struct{})
+	s.waiting, s.halted = false, false
 	s.mu.Unlock()
 	s.cancelRequested.Store(false)
 	select {
@@ -708,6 +727,7 @@ func (s *acpSession) run(ctx context.Context, input driver.Input, events chan<- 
 	// The reply is the last assistant message; earlier ones and text before a tool call move to
 	// the reasoning, see draft.
 	var reply draft
+	var activity atomic.Bool
 	messageID := ""
 	s.client.Handle(s.id, func(message rpc.Message) {
 		if message.Method != "session/update" {
@@ -734,6 +754,10 @@ func (s *acpSession) run(ctx context.Context, input driver.Input, events chan<- 
 		s.mu.Unlock()
 		if waiting {
 			return
+		}
+		switch p.Update.SessionUpdate {
+		case "agent_message_chunk", "agent_thought_chunk", "tool_call", "tool_call_update":
+			activity.Store(true)
 		}
 		lenient(p.Update.RawContent, &p.Update.Content)
 		mu.Lock()
@@ -811,7 +835,7 @@ func (s *acpSession) run(ctx context.Context, input driver.Input, events chan<- 
 			emit(eventCtx, events, driver.Event{Kind: driver.Tool, Phase: driver.ToolEnd})
 		}
 	}
-	go func() { completed <- s.prompt(callCtx, content, &response, discard) }()
+	go func() { completed <- s.prompt(callCtx, content, &response, discard, &activity) }()
 	// The process also runs the Agent's other sessions, so an unconfirmed stop leaves it running;
 	// the engine then discards this session.
 	stop := func(cause error) (driver.Outcome, error) {
@@ -890,33 +914,65 @@ func (s *acpSession) failedStop(err error) bool {
 // profile's BusyCode, and the prompt is sent again every busyRetryWait until the runtime takes it
 // or Cancel ends the wait, which ends the turn as cancelled. discard drops what a rejected attempt
 // gathered.
-func (s *acpSession) prompt(ctx context.Context, content []map[string]any, response *acpPromptResponse, discard func()) error {
+func (s *acpSession) prompt(ctx context.Context, content []map[string]any, response *acpPromptResponse, discard func(), activity *atomic.Bool) error {
 	params := map[string]any{"sessionId": s.id, "prompt": content}
+	var waits int
+	var reopened bool
 	for {
 		err := acpCall(ctx, s.client, "session/prompt", params, response)
+		reopen := false
 		if !s.profile.busy(err) {
-			return err
+			// Kimi rejects these requests before launching a turn. Never replay a
+			// transport error, a completed prompt or a request that emitted output.
+			if s.profile.ID != "kimi" || activity.Load() {
+				return err
+			}
+			switch kimiRejection(err) {
+			case "session.occupied":
+				if waits >= maxWriterWaits {
+					return errors.Join(errWriterBusy, err)
+				}
+				waits++
+			case "session.stale":
+				if reopened {
+					return errors.Join(errWriterBusy, err)
+				}
+				reopen, reopened = true, true
+			default:
+				return err
+			}
 		}
 		s.mu.Lock()
-		halt, halted := s.halt, s.halted
-		s.waiting = true
+		waitCtx, cancel := context.WithCancel(ctx)
+		s.waiting, s.recoverCancel = true, cancel
+		halted := s.halted
 		s.mu.Unlock()
 		discard()
 		if !halted {
-			timer := time.NewTimer(busyRetryWait)
-			select {
-			case <-timer.C:
-			case <-halt:
-			case <-ctx.Done():
+			if reopen {
+				err = s.reopenKimi(waitCtx)
+				if err != nil {
+					// A stopped re-open can leave the handle closed or without the
+					// requested permission mode. Never hand it to another turn.
+					s.owner.forget(s, notLoggedIn(err))
+				}
+			} else {
+				if waits == 1 && s.logRecovery != nil {
+					s.logRecovery("writer occupied", "wait for release")
+				}
+				err = waitWriter(waitCtx)
 			}
-			timer.Stop()
 		}
+		cancel()
 		s.mu.Lock()
-		s.waiting, halted = false, s.halted
+		s.waiting, s.recoverCancel, halted = false, nil, s.halted
 		s.mu.Unlock()
 		if halted {
 			response.StopReason = "cancelled"
 			return nil
+		}
+		if err != nil {
+			return err
 		}
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -928,10 +984,10 @@ func (s *acpSession) Cancel(context.Context) error {
 	s.cancelRequested.Store(true)
 	s.mu.Lock()
 	waiting := s.waiting
-	if !s.halted && s.halt != nil {
-		s.halted = true
-		close(s.halt)
+	if s.recoverCancel != nil {
+		s.recoverCancel()
 	}
+	s.halted = true
 	s.mu.Unlock()
 	// A waiting prompt is not with the runtime; the running turn is the runtime's own.
 	if waiting {

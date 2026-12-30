@@ -9,6 +9,8 @@ import (
 
 // Mapping links a context key to the session of the runtime.
 type Mapping struct {
+	// LastTurnID is the last completed Codex turn owned by this connector.
+	LastTurnID string `json:"lastTurnId,omitempty"`
 	RuntimeKey string `json:"runtimeKey,omitempty"`
 	ID         string `json:"id"`
 }
@@ -95,6 +97,17 @@ func (s *Sessions) PutIf(key string, value Mapping, g Generation) (bool, error) 
 		return false, nil
 	}
 	return true, s.putLocked(key, value, g.key)
+}
+
+// ReplaceIf writes a new checkpoint or branch only while the original mapping is current.
+// An old worker must never replace a newer mapping or undo a discard.
+func (s *Sessions) ReplaceIf(key string, previous, next Mapping, g Generation) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.current(key, g) || s.entries[key] != previous || s.written[key] != g.key {
+		return false, nil
+	}
+	return true, s.putLocked(key, next, g.key)
 }
 
 // Put stores value for key and saves the file; the in-memory map changes only if the save succeeds.
