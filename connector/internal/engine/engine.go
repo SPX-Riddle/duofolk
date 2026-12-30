@@ -62,21 +62,23 @@ type entry struct {
 
 // Engine runs the turns of one Agent and reports their results.
 type Engine struct {
-	runtimeState string
-	mu           sync.Mutex
-	ctx          context.Context
-	cancel       context.CancelFunc
-	driver       driver.Driver
-	transport    Transport
-	files        *attach.Transfer
-	options      Options
-	entries      map[string]*entry
-	active       int
-	ceiling      string
-	wg           sync.WaitGroup
-	lastActivity time.Time
-	model        string
-	version      string
+	runtimeState  string
+	mu            sync.Mutex
+	ctx           context.Context
+	cancel        context.CancelFunc
+	driver        driver.Driver
+	transport     Transport
+	files         *attach.Transfer
+	options       Options
+	entries       map[string]*entry
+	active        int
+	ceiling       string
+	wg            sync.WaitGroup
+	lastActivity  time.Time
+	model         string
+	version       string
+	runtimeDetail string
+	limits        result.Limits
 }
 
 // New returns an Engine that runs turns with d and sends frames on t.
@@ -107,6 +109,7 @@ func New(parent context.Context, d driver.Driver, t Transport, files *attach.Tra
 		entries:      map[string]*entry{},
 		ceiling:      "full",
 		lastActivity: o.Now(),
+		limits:       result.DefaultLimits,
 	}
 	e.wg.Add(1)
 	go e.loop()
@@ -130,6 +133,9 @@ func (e *Engine) Receive(frame protocol.Frame) error {
 		if err != nil {
 			return err
 		}
+		if err = v.Validate(); err != nil {
+			return err
+		}
 		e.mu.Lock()
 		if ent := e.entries[v.Key()]; ent != nil && ent.result != nil {
 			ent.result = nil
@@ -138,11 +144,14 @@ func (e *Engine) Receive(frame protocol.Frame) error {
 		}
 		e.mu.Unlock()
 	case "cancelTurn":
-		v, err := protocol.Decode[protocol.Locator](frame)
+		v, err := protocol.Decode[protocol.CancelTurn](frame)
 		if err != nil {
 			return err
 		}
-		e.Cancel(v)
+		if err = v.Validate(); err != nil {
+			return err
+		}
+		e.Cancel(v.Locator)
 	case "error":
 		return nil
 	default:
@@ -261,7 +270,7 @@ func (e *Engine) run(ctx context.Context, ent *entry) {
 		Workdir:            workdir,
 	}
 	release := func() {}
-	if e.files != nil {
+	if e.files != nil && ent.turn.TurnType == "chat" {
 		download, downloaded := context.WithTimeout(prep, e.options.AttachmentTimeout)
 		input.Message, input.MessageWithHistory, input.Images, release, err = e.files.Prepare(download, ent.turn)
 		downloaded()
@@ -275,6 +284,17 @@ func (e *Engine) run(ctx context.Context, ent *entry) {
 	if err = prepared(prep, err); err != nil {
 		e.failure(ent, err)
 		return
+	}
+	if detailer, ok := e.driver.(driver.Detailer); ok {
+		// A degradation found while opening the session is reported once, when it changes.
+		e.mu.Lock()
+		detail := detailer.RuntimeDetail()
+		changed := detail != e.runtimeDetail
+		e.runtimeDetail = detail
+		e.mu.Unlock()
+		if changed {
+			e.runtimeStatus("")
+		}
 	}
 	endPrep()
 	if ctx.Err() != nil {
@@ -341,9 +361,27 @@ func (e *Engine) run(ctx context.Context, ent *entry) {
 			}
 			out.add(event)
 		case <-flush.C:
-			e.sendAll(out.flush())
+			if ent.turn.TurnType == "chat" {
+				e.sendAll(out.flush())
+			} else {
+				_ = out.flush()
+			}
 		case response := <-done:
-			e.sendAll(out.flush())
+			// Events the runtime emitted before it returned may still be buffered; they belong to
+			// the stream and the thinking before the result is settled.
+			for drained := false; !drained; {
+				select {
+				case event := <-events:
+					out.add(event)
+				default:
+					drained = true
+				}
+			}
+			if ent.turn.TurnType == "chat" {
+				e.sendAll(out.flush())
+			} else {
+				_ = out.flush()
+			}
 			e.abandon(ent, response.err)
 			if response.err != nil {
 				e.failure(ent, response.err)
@@ -353,15 +391,31 @@ func (e *Engine) run(ctx context.Context, ent *entry) {
 				e.failure(ent, context.Canceled)
 				return
 			}
-			final := protocol.Result{Locator: ent.turn.Locator(), Thinking: out.thinking.Value()}
-			assembly, assemblyCancel := context.WithTimeout(e.ctx, 30*time.Second)
-			// A nil *attach.Transfer would still be a non-nil Uploader; pass a nil interface instead.
-			var upload result.Uploader
-			if e.files != nil {
-				upload = e.files
+			final := protocol.Result{Locator: ent.turn.Locator()}
+			if ent.turn.TurnType == "event" {
+				final.Reply, final.Outcome, err = eventReply(response.out.Text)
+			} else {
+				e.mu.Lock()
+				limits := e.limits
+				e.mu.Unlock()
+				// Uploads share the turn's context, so a stop ends them too.
+				assembly, assemblyCancel := context.WithTimeout(ctx, 30*time.Second)
+				// A nil *attach.Transfer would still be a non-nil Uploader; pass a nil interface instead.
+				var upload result.Uploader
+				if e.files != nil {
+					upload = e.files
+				}
+				final.Reply, final.Outcome, err = result.AssembleWithin(assembly, ent.turn, response.out.Text, upload, limits)
+				assemblyCancel()
+				// A silent reply keeps no thinking.
+				if final.Outcome == "replied" {
+					final.Thinking = out.thinking.Value()
+				}
 			}
-			final.Reply, final.Outcome, err = result.Assemble(assembly, ent.turn, response.out.Text, upload)
-			assemblyCancel()
+			if ctx.Err() != nil {
+				e.failure(ent, context.Canceled)
+				return
+			}
 			if err != nil {
 				e.failure(ent, err)
 				return
@@ -384,6 +438,19 @@ func (e *Engine) run(ctx context.Context, ent *entry) {
 			return
 		}
 	}
+}
+
+// eventReply is the text-only reply of an event turn. File markers are not parsed: an event
+// turn uploads nothing, and an empty or silent output is noReply.
+func eventReply(text string) (*protocol.Reply, string, error) {
+	text = strings.TrimSpace(text)
+	if text == "" || result.NoReply(text) {
+		return nil, "noReply", nil
+	}
+	if utf8.RuneCountInString(text) > protocol.MaxTextCodePoints {
+		return nil, "", protocol.Fail("MESSAGE_TOO_LONG", "event reply exceeds the text limit")
+	}
+	return &protocol.Reply{Text: text}, "replied", nil
 }
 
 // abandon discards the native session of a turn whose stop the runtime did not confirm, so the
@@ -508,11 +575,14 @@ func (e *Engine) Cancel(l protocol.Locator) {
 // log records one step of a turn. The caller holds e.mu.
 func (e *Engine) log(ent *entry, msg string, args ...any) {
 	l := ent.turn.Locator()
-	e.options.Logger.Info(msg, append([]any{"agentId", e.options.Agent.ID, "conversationId", l.ConversationID, "turnId", l.TurnID}, args...)...)
+	e.options.Logger.Info(msg, append([]any{
+		"agentId", e.options.Agent.ID, "turnType", l.TurnType, "conversationId", l.ConversationID, "turnId", l.TurnID,
+	}, args...)...)
 }
 
-// stream batches runtime events into append-only turnEvent frames. Text and
-// process events (thinking and tool) keep separate sequence counters.
+// stream batches runtime events into turnEvent frames. Text is append-only until a reset
+// replaces it. Text and process events (thinking and tool) keep separate sequence counters that
+// start at 1 for each turn; a reset does not restart its counter.
 type stream struct {
 	turn     protocol.Turn
 	thinking *result.Thinking
@@ -523,7 +593,11 @@ type stream struct {
 	pending  []piece
 	seq      map[string]int
 }
-type piece struct{ kind, text string }
+type piece struct {
+	kind  string
+	text  string
+	reset bool
+}
 
 func newStream(turn protocol.Turn) *stream {
 	return &stream{turn: turn, thinking: &result.Thinking{}, seq: map[string]int{}}
@@ -539,10 +613,18 @@ func (s *stream) add(event driver.Event) {
 			s.push("tool", "[tool activity]\n")
 		}
 	case driver.Text:
-		// Text is append-only. A rewritten draft stops the preview; the final
-		// result still carries the complete reply.
-		if s.broken || event.Replace {
-			s.broken = true
+		// A rewritten draft replaces the public preview. The final result still
+		// carries the runtime's complete reply.
+		if s.broken {
+			return
+		}
+		if event.Replace {
+			// The reset is sent even without text: it is what clears the preview.
+			s.preview = result.StreamFilter{}
+			s.reply = len(event.Text)
+			s.preview.Add(event.Text)
+			s.sent = s.preview.Text()
+			s.pending = append(s.pending, piece{kind: "text", text: s.sent, reset: true})
 			return
 		}
 		if s.reply > protocol.MaxFileBytes {
@@ -564,7 +646,7 @@ func (s *stream) push(kind, text string) {
 		s.pending[n-1].text += text
 		return
 	}
-	s.pending = append(s.pending, piece{kind, text})
+	s.pending = append(s.pending, piece{kind: kind, text: text})
 }
 func (s *stream) flush() []protocol.Frame {
 	frames := []protocol.Frame{}
@@ -573,11 +655,12 @@ func (s *stream) flush() []protocol.Frame {
 		if p.kind == "text" {
 			counter = "text"
 		}
-		for _, chunk := range chunks(p.text, protocol.MaxTextCodePoints) {
+		for i, chunk := range chunks(p.text, protocol.MaxTextCodePoints) {
 			s.seq[counter]++
 			frame, err := protocol.NewFrame("turnEvent", "", protocol.TurnEvent{
-				ConversationID: s.turn.Conversation.ID, TurnID: s.turn.TurnID, Kind: p.kind,
+				TurnType: s.turn.TurnType, ConversationID: s.turn.Conversation.ID, TurnID: s.turn.TurnID, Kind: p.kind,
 				StreamSeq: fmt.Sprint(s.seq[counter]), Text: chunk,
+				Reset: p.reset && i == 0,
 			})
 			if err != nil {
 				// Like a rewritten draft: the preview stops and the final result still carries the reply.
@@ -608,6 +691,7 @@ func chunks(text string, limit int) []string {
 func (e *Engine) Welcome(w protocol.Welcome) {
 	e.mu.Lock()
 	e.ceiling = w.RunModeCeiling
+	e.limits = result.Within(w.Limits.MaxAttachments, w.Limits.MaxFullTextAttachments, int64(w.Limits.MaxFileBytes))
 	if w.Limits.TurnIdleTimeoutSeconds > 0 {
 		e.options.IdleTimeout = time.Duration(w.Limits.TurnIdleTimeoutSeconds) * time.Second
 	}
@@ -662,6 +746,7 @@ func (e *Engine) runtimeStatus(state string) {
 		Model:   e.model,
 		RunMode: strictest(e.ceiling),
 		State:   e.runtimeState,
+		Detail:  e.runtimeDetail,
 	}
 	e.mu.Unlock()
 	// Welcome sends the status again on every reconnect.
@@ -741,7 +826,18 @@ func (e *Engine) Runtime(info driver.Info, err error) {
 			}
 		}
 	}
+	// A failure replaces the detail; a working runtime keeps the driver's degradations, if any.
+	detail := ""
+	var failure *protocol.Error
+	if errors.As(err, &failure) {
+		detail = failure.Message
+	} else if err != nil {
+		detail = err.Error()
+	} else if detailer, ok := e.driver.(driver.Detailer); ok {
+		detail = detailer.RuntimeDetail()
+	}
 	e.mu.Lock()
+	e.runtimeDetail = detail
 	if info.Model != "" {
 		e.model = info.Model
 	}

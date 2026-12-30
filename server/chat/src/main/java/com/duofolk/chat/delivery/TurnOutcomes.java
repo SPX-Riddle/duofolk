@@ -209,6 +209,8 @@ final class TurnOutcomes {
                 "resultAck",
                 "data",
                 map(
+                        "turnType",
+                        "chat",
                         "conversationId",
                         Long.toString(row.getConversationId()),
                         "turnId",

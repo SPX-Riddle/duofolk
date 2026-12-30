@@ -17,6 +17,8 @@ public final class ProtocolLimits {
     public static final int MAX_AVATAR_BYTES = 20_971_520;
 
     public static final int MAX_FILE_BYTES = 20_971_520;
+    // Five ordinary files plus one full-text file are allowed in a reply.
+    public static final int MAX_TOTAL_ATTACHMENT_BYTES = (MAX_ATTACHMENTS + MAX_FULL_TEXT_ATTACHMENTS) * MAX_FILE_BYTES;
     public static final int TURN_OFFLINE_GRACE_SECONDS = 600;
     public static final int TURN_IDLE_TIMEOUT_SECONDS = 600;
     public static final int THINKING_MAX_BYTES = 65_536;

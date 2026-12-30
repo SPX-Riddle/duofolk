@@ -21,6 +21,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static com.duofolk.chat.messaging.ChatValues.fail;
 import static com.duofolk.chat.messaging.ChatValues.id;
@@ -73,7 +74,8 @@ final class ConnectionHandshake {
             }
             if (!client.path("os").isString()
                     || !client.path("arch").isString()
-                    || !data.path("runtime").path("kind").isString()
+                    || !data.path("runtime").path("runtimeId").isString()
+                    || data.path("runtime").has("kind")
                     || !data.path("runtime").path("version").isString()
                     || connection.instanceId() == null
                     || connection.instanceId().isBlank()
@@ -89,7 +91,7 @@ final class ConnectionHandshake {
                             client.path("os").asText(),
                             client.path("arch").asText()),
                     new AgentConnectionLifecycle.Runtime(
-                            data.path("runtime").path("kind").asText(),
+                            data.path("runtime").path("runtimeId").asText(),
                             data.path("runtime").path("version").asText()));
             var current = new AgentConnectionDO();
             current.setAgentId(id(auth.subjectId()));
@@ -130,6 +132,8 @@ final class ConnectionHandshake {
                 ProtocolLimits.MAX_FULL_TEXT_ATTACHMENTS,
                 "maxFileBytes",
                 deployment.maxFileBytes(),
+                "maxTotalAttachmentBytes",
+                ProtocolLimits.MAX_TOTAL_ATTACHMENT_BYTES,
                 "webSyncIntervalSeconds",
                 deployment.webSyncIntervalSeconds());
         if (agent) {
@@ -189,11 +193,20 @@ final class ConnectionHandshake {
         }
         var result = new ArrayList<AgentConnectionLifecycle.TurnRef>();
         for (var item : value) {
-            if (!item.path("conversationId").isString() || !item.path("turnId").isString()) {
+            if (!item.path("turnType").isTextual()
+                    || !item.path("turnId").isTextual()
+                    || !Set.of("chat", "event").contains(item.path("turnType").asText())
+                    || item.path("turnType").asText().equals("chat")
+                            && !item.path("conversationId").isString()
+                    || item.path("turnType").asText().equals("event") && item.has("conversationId")) {
                 throw fail("INVALID_MESSAGE");
             }
+            Long conversationId = item.path("turnType").asText().equals("chat")
+                    ? id(item.path("conversationId").asText())
+                    : null;
             result.add(new AgentConnectionLifecycle.TurnRef(
-                    id(item.path("conversationId").asText()),
+                    item.path("turnType").asText(),
+                    conversationId,
                     id(item.path("turnId").asText())));
         }
         return result;

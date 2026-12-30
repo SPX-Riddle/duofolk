@@ -110,14 +110,27 @@ func (s *testSession) Run(ctx context.Context, in driver.Input, events chan<- dr
 func (s *testSession) Cancel(context.Context) error { return nil }
 
 func turn(id, conversation string) protocol.Frame {
-	v := protocol.Turn{TurnID: id, ContextKey: "ctx-" + conversation}
+	v := protocol.Turn{TurnType: "chat", TurnID: id, ContextKey: "ctx-" + conversation}
 	v.Conversation.ID = conversation
 	v.Conversation.Kind = "direct"
+	v.Trigger.MessageID = "5001"
+	v.Trigger.ConversationSeq = "88"
+	v.Trigger.SenderID = "901"
+	v.Trigger.SentAt = protocol.UTC(time.Date(2026, 10, 1, 8, 0, 0, 0, time.UTC))
+	v.Prompt.Version = "2026.10.1"
 	v.Prompt.Message = "hello " + id
-	return mustFrame("turn", "", v)
+	frame := mustFrame("turn", "", v)
+	decoded, err := protocol.Decode[protocol.Turn](frame)
+	if err != nil {
+		panic(err)
+	}
+	if err = decoded.Validate(); err != nil {
+		panic(err)
+	}
+	return frame
 }
 func locator(conversation, id string) protocol.Locator {
-	return protocol.Locator{ConversationID: conversation, TurnID: id}
+	return protocol.Locator{TurnType: "chat", ConversationID: conversation, TurnID: id}
 }
 func newEngine(t *testing.T, d *testDriver, o Options) (*Engine, *memoryTransport) {
 	t.Helper()
@@ -220,16 +233,16 @@ func TestCancelIsConfirmedByCancelledResult(t *testing.T) {
 	e, tr := newEngine(t, d, Options{})
 	_ = e.Receive(turn("7001", "4201"))
 	started(t, d)
-	_ = e.Receive(mustFrame("cancelTurn", "", map[string]string{"conversationId": "4201", "turnId": "7001", "reason": "senderRequested"}))
+	_ = e.Receive(mustFrame("cancelTurn", "", map[string]string{"turnType": "chat", "conversationId": "4201", "turnId": "7001", "reason": "senderRequested"}))
 	waitFor(t, "cancelled result", func() bool { return len(tr.results()) == 1 })
 	if r := tr.results()[0]; r.Outcome != "cancelled" || r.Reply != nil || r.Error != nil {
 		t.Fatal(r)
 	}
-	_ = e.Receive(mustFrame("cancelTurn", "", map[string]string{"conversationId": "4201", "turnId": "7001", "reason": "senderRequested"}))
+	_ = e.Receive(mustFrame("cancelTurn", "", map[string]string{"turnType": "chat", "conversationId": "4201", "turnId": "7001", "reason": "senderRequested"}))
 	if len(tr.results()) != 2 {
 		t.Fatal("repeated cancel must resend the stored result")
 	}
-	_ = e.Receive(mustFrame("cancelTurn", "", map[string]string{"conversationId": "4201", "turnId": "9999", "reason": "senderRequested"}))
+	_ = e.Receive(mustFrame("cancelTurn", "", map[string]string{"turnType": "chat", "conversationId": "4201", "turnId": "9999", "reason": "senderRequested"}))
 	if len(tr.results()) != 2 || len(tr.of("cancelTurnAck")) != 0 {
 		t.Fatal("unknown cancel needs no answer")
 	}
@@ -242,7 +255,7 @@ func TestTurnLifecycleIsLoggedWithoutMessageText(t *testing.T) {
 	e, tr := newEngine(t, d, Options{Logger: logger})
 	_ = e.Receive(turn("7001", "4201"))
 	started(t, d)
-	_ = e.Receive(mustFrame("cancelTurn", "", map[string]string{"conversationId": "4201", "turnId": "7001", "reason": "senderRequested"}))
+	_ = e.Receive(mustFrame("cancelTurn", "", map[string]string{"turnType": "chat", "conversationId": "4201", "turnId": "7001", "reason": "senderRequested"}))
 	waitFor(t, "cancelled result", func() bool { return len(tr.results()) == 1 })
 	mu.Lock()
 	logs := buf.String()
@@ -370,13 +383,17 @@ func TestEventsAreAppendOnlyBatchedAndHideControlLines(t *testing.T) {
 	e, tr := newEngine(t, d, Options{})
 	_ = e.Receive(turn("7001", "4201"))
 	waitFor(t, "result", func() bool { return len(tr.results()) == 1 })
-	type event struct{ Kind, StreamSeq, Text string }
+	type event struct {
+		StreamType string `json:"streamType"`
+		StreamSeq  string `json:"streamSeq"`
+		Text       string `json:"text"`
+	}
 	text := ""
 	seqs := map[string][]string{}
 	for _, f := range tr.of("turnEvent") {
 		v, _ := protocol.Decode[event](f)
-		seqs[v.Kind] = append(seqs[v.Kind], v.StreamSeq)
-		if v.Kind == "text" {
+		seqs[v.StreamType] = append(seqs[v.StreamType], v.StreamSeq)
+		if v.StreamType == "text" {
 			text += v.Text
 		}
 	}
@@ -413,8 +430,13 @@ func TestOpenClawFailureGetsGatewayAdviceInTheOwnersLanguage(t *testing.T) {
 		return driver.Outcome{}, errors.Join(&rpc.Error{Code: -32603, Message: "Internal error"}, driver.ErrOpenClawGateway)
 	})
 	e, tr := newEngine(t, d, Options{})
-	v := protocol.Turn{TurnID: "7001", ContextKey: "ctx-4201", OwnerLanguage: "zh-CN"}
+	v := protocol.Turn{TurnType: "chat", TurnID: "7001", ContextKey: "ctx-4201", OwnerLanguage: "zh-CN"}
 	v.Conversation.ID, v.Conversation.Kind, v.Prompt.Message = "4201", "direct", "hello"
+	v.Trigger.MessageID = "5001"
+	v.Trigger.ConversationSeq = "88"
+	v.Trigger.SenderID = "901"
+	v.Trigger.SentAt = protocol.UTC(time.Date(2026, 10, 1, 8, 0, 0, 0, time.UTC))
+	v.Prompt.Version = "2026.10.1"
 	_ = e.Receive(mustFrame("turn", "", v))
 	waitFor(t, "failed result", func() bool { return len(tr.results()) == 1 })
 	expected := "Internal error\n\n请检查 OpenClaw Gateway 是否在运行，或运行 `duofolk doctor` 排查。"
@@ -445,19 +467,19 @@ func TestLongStreamedReplyCostsWorkProportionalToNewText(t *testing.T) {
 	e, tr := newEngine(t, d, Options{})
 	_ = e.Receive(turn("7001", "4201"))
 	waitFor(t, "result", func() bool { return len(tr.results()) == 1 })
-	// Without an uploader the final reply is capped too, but it must start with the streamed text.
-	if r := tr.results()[0]; r.Outcome != "replied" || !strings.HasPrefix(r.Reply.Text, strings.Repeat(line, 10)) {
-		t.Fatalf("the final reply must carry the streamed text: outcome=%s", r.Outcome)
+	// Without an uploader the full reply cannot be attached, so the turn fails instead of
+	// publishing a truncated reply; the preview stays a prefix of the reply.
+	if r := tr.results()[0]; r.Outcome != "failed" || r.Reply != nil || r.Error == nil || r.Error.Name != "MESSAGE_TOO_LONG" && r.Error.Code != protocol.ErrorCodes["MESSAGE_TOO_LONG"] {
+		t.Fatalf("a long reply without its full copy must fail: %+v", r)
 	}
 	text := ""
-	for _, f := range tr.of("turnEvent") {
-		v, _ := protocol.Decode[struct{ Kind, Text string }](f)
-		if v.Kind == "text" {
+	for _, v := range streamOf(tr) {
+		if v.StreamType == "text" {
 			text += v.Text
 		}
 	}
 	// The preview is capped at the protocol limit and never exceeds the reply.
-	if utf8.RuneCountInString(text) > protocol.MaxTextCodePoints || !strings.HasPrefix(strings.Repeat(line, events), text) {
+	if text == "" || utf8.RuneCountInString(text) > protocol.MaxTextCodePoints || !strings.HasPrefix(strings.Repeat(line, events), text) {
 		t.Fatalf("preview of %d runes is not a prefix of the reply", utf8.RuneCountInString(text))
 	}
 	if left, err := os.ReadDir(temp); err != nil || len(left) != 0 {
@@ -497,6 +519,25 @@ func TestTurnOutcomeUpdatesRuntimeStatusModelOnlyWhenChanged(t *testing.T) {
 	}
 	if got := e.Status()["model"]; got != "claude-opus" {
 		t.Fatalf("engine status model = %v, want claude-opus", got)
+	}
+}
+
+func TestStreamReplaceEmitsReset(t *testing.T) {
+	v := protocol.Turn{TurnType: "chat", TurnID: "7001", ContextKey: "ctx-4201"}
+	v.Conversation.ID = "4201"
+	s := newStream(v)
+	s.add(driver.Event{Kind: driver.Text, Text: "draft\n"})
+	s.add(driver.Event{Kind: driver.Text, Text: "final\n", Replace: true})
+	frames := s.flush()
+	if len(frames) != 2 {
+		t.Fatalf("frames = %d, want 2", len(frames))
+	}
+	replaced, err := protocol.Decode[protocol.TurnEvent](frames[1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !replaced.Reset || replaced.Kind != "text" || replaced.Text != "final" {
+		t.Fatalf("replacement event = %+v", replaced)
 	}
 }
 

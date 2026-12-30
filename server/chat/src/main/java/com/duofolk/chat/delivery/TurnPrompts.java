@@ -123,6 +123,8 @@ public class TurnPrompts {
                 "turn",
                 "data",
                 map(
+                        "turnType",
+                        "chat",
                         "turnId",
                         Long.toString(turn.getTurnId()),
                         "contextKey",
@@ -130,7 +132,7 @@ public class TurnPrompts {
                         "ownerLanguage",
                         required(profiles, turn.getOwnerId()).language(),
                         "conversation",
-                        map("id", Long.toString(conversation), "kind", kind.value()),
+                        map("id", Long.toString(conversation), "conversationType", kind.value()),
                         "trigger",
                         map(
                                 "messageId",

@@ -53,10 +53,11 @@ func probeRuntime(ctx context.Context, d driver.Driver, kind string, native bool
 }
 
 // Runtimes without a tested restricted setting support only full; the prompt still forbids tools.
+// A runtime that has a restricted setting but failed to apply it, such as a permission policy the
+// OpenClaw Gateway rejected, fails the check instead: full mode would run the model unrestricted.
 func openPreflightSession(ctx context.Context, d driver.Driver) (driver.Session, error) {
 	s, err := d.OpenSession(ctx, "connect-preflight", "restricted")
-	var failure *protocol.Error
-	if errors.As(err, &failure) && failure.Code == protocol.ErrorCodes["UNSUPPORTED_RUNTIME"] {
+	if errors.Is(err, driver.ErrModeUnsupported) {
 		return d.OpenSession(ctx, "connect-preflight", "full")
 	}
 	return s, err

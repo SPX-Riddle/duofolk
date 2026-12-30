@@ -1,0 +1,19 @@
+{
+  "schema": "agent/v1/turn.schema.json",
+  "value": {
+    "type": "turn",
+    "data": {
+      "turnType": "other",
+      "turnId": "7",
+      "contextKey": "ctx",
+      "conversation": {"id": "4", "conversationType": "direct"},
+      "trigger": {
+        "messageId": "2",
+        "conversationSeq": "1",
+        "senderId": "3",
+        "sentAt": "2026-12-23 08:00:00"
+      },
+      "prompt": {"version": "1", "message": "hello"}
+    }
+  }
+}

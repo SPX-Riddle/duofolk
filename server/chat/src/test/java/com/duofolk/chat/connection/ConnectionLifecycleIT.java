@@ -363,22 +363,25 @@ class ConnectionLifecycleIT {
             var socket = open(app.port(), "/ws/agent/v1?ticket=resume", listener);
             var frame = JacksonDefaults.mapper().readTree(hello).deepCopy();
             ((ObjectNode) frame.path("data"))
-                    .set(
-                            "activeTurns",
-                            JacksonDefaults.mapper()
-                                    .readTree("[{\"conversationId\":\"4201\",\"turnId\":\"9007199254740993\"}]"));
+                    .set("activeTurns", JacksonDefaults.mapper().readTree("""
+                                            [{"turnType":"chat","conversationId":"4201","turnId":"9007199254740993"},
+                                             {"turnType":"event","turnId":"9007199254740993"}]
+                                            """));
             socket.sendText(JacksonDefaults.mapper().writeValueAsString(frame), true)
                     .join();
             assertTrue(listener.next().contains("welcome"));
             assertTrue(waitFor(() -> fixture.turns.hellos.size() == 1, 5));
             var received = fixture.turns.hellos.getFirst();
             assertEquals(
-                    List.of(new AgentConnectionLifecycle.TurnRef(4201, 9007199254740993L)), received.activeTurns());
+                    List.of(
+                            new AgentConnectionLifecycle.TurnRef("chat", 4201L, 9007199254740993L),
+                            new AgentConnectionLifecycle.TurnRef("event", null, 9007199254740993L)),
+                    received.activeTurns());
             assertEquals(
                     frame.path("data").path("instanceId").asText(),
                     received.session().instanceId());
             assertEquals(
-                    frame.path("data").path("runtime").path("kind").asText(),
+                    frame.path("data").path("runtime").path("runtimeId").asText(),
                     received.runtime().kind());
             String connection = received.session().connectionId();
             assertEquals(3, received.session().agentId());

@@ -1,0 +1,15 @@
+{
+  "schema": "agent/v1/turn-event.schema.json",
+  "value": {
+    "type": "turnEvent",
+    "data": {
+      "turnType": "chat",
+      "conversationId": "4",
+      "turnId": "7",
+      "streamType": "thinking",
+      "streamSeq": "1",
+      "text": "thinking",
+      "reset": true
+    }
+  }
+}

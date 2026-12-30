@@ -17,8 +17,9 @@ imported BOMs; changing a baseline requires rerunning the compatibility tests.
 | logstash-logback-encoder | 9.0 | Apache-2.0 / MIT | Runtime JSON logging with redacted messages |
 | Testcontainers | 1.21.3 | MIT | MySQL, Valkey, RocketMQ, Elasticsearch and SeaweedFS integration tests |
 
-Security overrides retain the selected stack: Netty 4.2.17.Final, Tomcat 11.0.25,
-HttpClient 5.6.3, HttpCore 5.4.3, Log4j 2.25.5, Bouncy Castle 1.85 and Commons
+Security overrides retain the selected stack: Netty 4.2.17.Final, Tomcat 11.0.29,
+Reactor Core 3.8.7, Spring Security Crypto 7.1.1, HttpClient 5.6.4,
+HttpCore 5.4.3, Log4j 2.25.5, Bouncy Castle 1.85 and Commons
 Compress 1.28.0, together with the Framework/Jackson/OTel versions above. These
 were selected from the fixed ranges in OSV advisories, not as a blanket upgrade.
 

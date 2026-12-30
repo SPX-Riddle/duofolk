@@ -51,7 +51,10 @@ type Client struct {
 	// StableAfter resets reconnect backoff once a connection stayed ready this long.
 	StableAfter time.Duration
 	Upgrade     func()
-	terminal    bool
+	// Metadata, when set, adds the update setting and the installed skill to each hello, so a
+	// reconnect after a skill update reports the new release.
+	Metadata func(*protocol.ClientInfo)
+	terminal bool
 }
 
 // New returns a Client for the runtime kind that talks to api.
@@ -163,13 +166,12 @@ func (c *Client) connect(ctx context.Context) error {
 		}
 		c.mu.Unlock()
 	}()
+	client := protocol.ClientInfo{Name: "duofolk-connector", Version: buildinfo.Version, OS: runtime.GOOS, Arch: runtime.GOARCH}
+	if c.Metadata != nil {
+		c.Metadata(&client)
+	}
 	hello, err := protocol.NewFrame("hello", "", protocol.ConnectorHello{
-		Hello: protocol.Hello{
-			Protocol: protocol.Version,
-			Client: protocol.ClientInfo{
-				Name: "duofolk-connector", Version: buildinfo.Version, OS: runtime.GOOS, Arch: runtime.GOARCH,
-			},
-		},
+		Hello:       protocol.Hello{Protocol: protocol.Version, Client: client},
 		Runtime:     protocol.RuntimeInfo{Kind: c.Runtime, Version: c.RuntimeVersion},
 		InstanceID:  c.InstanceID,
 		ActiveTurns: c.activeTurns(),

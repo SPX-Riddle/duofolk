@@ -369,7 +369,7 @@ class DeliveryIT {
     }
 
     void ack(long c, long t) {
-        bridge.agentFrame(3, "connection", "ack", map("conversationId", "" + c, "turnId", "" + t));
+        bridge.agentFrame(3, "connection", "ack", map("turnType", "chat", "conversationId", "" + c, "turnId", "" + t));
     }
 
     void ping(String connection, AgentConnectionLifecycle.TurnRef... active) {
@@ -380,7 +380,13 @@ class DeliveryIT {
                 map(
                         "activeTurns",
                         Arrays.stream(active)
-                                .map(r -> map("conversationId", "" + r.conversationId(), "turnId", "" + r.turnId()))
+                                .map(r -> map(
+                                        "turnType",
+                                        r.turnType(),
+                                        "conversationId",
+                                        "" + r.conversationId(),
+                                        "turnId",
+                                        "" + r.turnId()))
                                 .toList()));
     }
 
@@ -396,6 +402,8 @@ class DeliveryIT {
                 "connection",
                 "turnResult",
                 map(
+                        "turnType",
+                        "chat",
                         "conversationId",
                         "" + c,
                         "turnId",
@@ -408,6 +416,8 @@ class DeliveryIT {
 
     Map<String, Object> result(long c, long t, String text) {
         return map(
+                "turnType",
+                "chat",
                 "conversationId",
                 "" + c,
                 "turnId",
@@ -448,7 +458,7 @@ class DeliveryIT {
     void cancel(long c, long t) {
         db.transactions().execute(status -> {
             db.lock(c);
-            return bridge.cancel(human, map("conversationId", "" + c, "turnId", "" + t));
+            return bridge.cancel(human, map("turnType", "chat", "conversationId", "" + c, "turnId", "" + t));
         });
     }
 
@@ -456,7 +466,8 @@ class DeliveryIT {
         var failure = assertThrows(
                 ApiException.class,
                 () -> bridge.cancel(
-                        new ChatActor(actor, UserType.HUMAN, null), map("conversationId", "" + c, "turnId", "" + t)));
+                        new ChatActor(actor, UserType.HUMAN, null),
+                        map("turnType", "chat", "conversationId", "" + c, "turnId", "" + t)));
         return failure.error().code();
     }
 
@@ -510,7 +521,7 @@ class DeliveryIT {
         data.put("runtime", map("model", "private-model"));
         var ack = bridge.agentFrame(3, "connection", "turnResult", data);
         assertEquals("resultAck", ack.get("type"));
-        assertEquals(map("conversationId", "" + c, "turnId", "" + t), ack.get("data"));
+        assertEquals(map("turnType", "chat", "conversationId", "" + c, "turnId", "" + t), ack.get("data"));
         assertEquals(ack, bridge.agentFrame(3, "connection", "turnResult", new TreeMap<>(data)));
         assertEquals("replied", row(c, t).get("state"));
         assertEquals(1, count("turn_thinking"), "a replied turn keeps one copy of its thinking");
@@ -614,7 +625,8 @@ class DeliveryIT {
         assertEquals(2, sent().size());
         assertThrows(
                 ApiException.class,
-                () -> bridge.agentFrame(3, "connection", "ack", map("conversationId", "" + c, "turnId", "999")));
+                () -> bridge.agentFrame(
+                        3, "connection", "ack", map("turnType", "chat", "conversationId", "" + c, "turnId", "999")));
     }
 
     @Test
@@ -823,23 +835,40 @@ class DeliveryIT {
         assertTrue(inbox.of(1, "turnUpdated").isEmpty());
         push.frames.clear();
         var event = map(
-                "conversationId", "" + c, "turnId", "" + t, "kind", "thinking", "streamSeq", "1", "text", "process");
+                "turnType",
+                "chat",
+                "conversationId",
+                "" + c,
+                "turnId",
+                "" + t,
+                "streamType",
+                "thinking",
+                "streamSeq",
+                "1",
+                "text",
+                "process");
         bridge.agentFrame(3, "connection", "turnEvent", event);
-        event.put("kind", "tool");
+        event.put("streamType", "tool");
         bridge.agentFrame(3, "connection", "turnEvent", event);
         assertEquals(
                 List.of("thinking", "thinking"),
-                streamed().stream().map(d -> d.get("kind")).toList());
-        event.put("kind", "text");
+                streamed().stream().map(d -> d.get("streamType")).toList());
+        event.put("streamType", "text");
         event.put("thinking", "must not leak");
         bridge.agentFrame(3, "connection", "turnEvent", event);
         var data = streamed().getLast();
-        assertEquals("reply", data.get("kind"));
+        assertEquals("reply", data.get("streamType"));
         assertEquals("append", data.get("operation"));
         assertEquals("" + m, data.get("triggerMessageId"));
         assertFalse(db.json.writeValueAsString(push.frames).contains("must not leak"));
         bridge.agentFrame(3, "other", "turnEvent", event);
         assertEquals(3, streamed().size(), "A stale connection's events are dropped");
+        var nonTextReset = new java.util.HashMap<>(event);
+        nonTextReset.put("streamType", "thinking");
+        nonTextReset.put("reset", false);
+        assertThrows(ApiException.class, () -> bridge.agentFrame(3, "connection", "turnEvent", nonTextReset));
+        nonTextReset.put("reset", null);
+        assertThrows(ApiException.class, () -> bridge.agentFrame(3, "connection", "turnEvent", nonTextReset));
         var restarted = newWorker();
         restarted.event(3, "connection", event);
         assertEquals(4, streamed().size());
@@ -850,11 +879,13 @@ class DeliveryIT {
                         "connection",
                         "turnEvent",
                         map(
+                                "turnType",
+                                "chat",
                                 "conversationId",
                                 "" + c,
                                 "turnId",
                                 "" + t,
-                                "kind",
+                                "streamType",
                                 "reply",
                                 "streamSeq",
                                 "1",
@@ -1021,11 +1052,13 @@ class DeliveryIT {
                 "connection",
                 "turnEvent",
                 map(
+                        "turnType",
+                        "chat",
                         "conversationId",
                         "" + c,
                         "turnId",
                         "" + t,
-                        "kind",
+                        "streamType",
                         "tool",
                         "streamSeq",
                         "2",
@@ -1035,7 +1068,7 @@ class DeliveryIT {
                 .filter(f -> "turnStream".equals(f.get("type")))
                 .findFirst()
                 .orElseThrow();
-        assertEquals("thinking", TurnResults.object(frame.get("data")).get("kind"));
+        assertEquals("thinking", TurnResults.object(frame.get("data")).get("streamType"));
         assertEquals("2", TurnResults.object(frame.get("data")).get("streamSeq"));
     }
 
@@ -1084,7 +1117,19 @@ class DeliveryIT {
                 3,
                 "connection",
                 "turnEvent",
-                map("conversationId", "" + c, "turnId", "" + t, "kind", "text", "streamSeq", "1", "text", "live"));
+                map(
+                        "turnType",
+                        "chat",
+                        "conversationId",
+                        "" + c,
+                        "turnId",
+                        "" + t,
+                        "streamType",
+                        "text",
+                        "streamSeq",
+                        "1",
+                        "text",
+                        "live"));
         assertEquals(1, streamed().size(), "the live event's route is read back from the row");
         assertEquals("live", streamed().getFirst().get("text"));
         forgetTurnMemory();
@@ -1274,7 +1319,18 @@ class DeliveryIT {
         assertNull(runtimes.query(human, List.of("3")).getFirst().get("lastOnlineAt"));
         jdbc.update("INSERT INTO agent_last_online(agent_id,observed_at) VALUES (3,?)", stamp(clock.instant()));
         runtimes.update(
-                3, map("kind", "fake", "version", "1", "model", "private-model", "runMode", "full", "state", "error"));
+                3,
+                map(
+                        "runtimeId",
+                        "fake",
+                        "version",
+                        "1",
+                        "model",
+                        "private-model",
+                        "runMode",
+                        "full",
+                        "state",
+                        "error"));
         assertEquals(
                 clock.instant(), runtimes.query(human, List.of("3")).getFirst().get("lastOnlineAt"));
         assertEquals(1, runtimes.query(human, List.of("3", "4")).size());
@@ -1545,6 +1601,8 @@ class DeliveryIT {
         long failed = trigger(c);
         worker.send(3, "connection");
         var data = map(
+                "turnType",
+                "chat",
                 "conversationId",
                 "" + c,
                 "turnId",
@@ -1571,6 +1629,8 @@ class DeliveryIT {
                         "connection",
                         "turnResult",
                         map(
+                                "turnType",
+                                "chat",
                                 "conversationId",
                                 "" + c,
                                 "turnId",
@@ -1594,6 +1654,8 @@ class DeliveryIT {
                 "connection",
                 "turnResult",
                 map(
+                        "turnType",
+                        "chat",
                         "conversationId",
                         "" + c,
                         "turnId",
@@ -1715,7 +1777,19 @@ class DeliveryIT {
                 3,
                 "connection",
                 "turnEvent",
-                map("conversationId", "" + c, "turnId", "" + t, "kind", "text", "streamSeq", "1", "text", "preview"));
+                map(
+                        "turnType",
+                        "chat",
+                        "conversationId",
+                        "" + c,
+                        "turnId",
+                        "" + t,
+                        "streamType",
+                        "text",
+                        "streamSeq",
+                        "1",
+                        "text",
+                        "preview"));
         cancel(c, t);
         clock.advance(31);
         worker.scan();

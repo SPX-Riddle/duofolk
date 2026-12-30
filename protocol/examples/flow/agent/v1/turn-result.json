@@ -2,6 +2,7 @@
   "type": "turnResult",
   "id": "result-1",
   "data": {
+    "turnType": "chat",
     "conversationId": "4201",
     "turnId": "7001",
     "outcome": "replied",

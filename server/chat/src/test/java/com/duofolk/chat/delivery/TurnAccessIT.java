@@ -76,7 +76,7 @@ class TurnAccessIT {
     }
 
     Map<String, Object> ref(long conversation, long turn) {
-        return map("conversationId", Long.toString(conversation), "turnId", Long.toString(turn));
+        return map("turnType", "chat", "conversationId", Long.toString(conversation), "turnId", Long.toString(turn));
     }
 
     /** ack to the sender seeing "processing": the frame check, one conditional update and the push. */
@@ -352,7 +352,7 @@ class TurnAccessIT {
         for (long agent = 200; agent < 200 + agents; agent++) {
             fixture.accounts.add(agent, "agent", 1L);
             runtimes.update(
-                    agent, map("kind", "fake", "version", "1", "model", "m", "runMode", "full", "state", "ready"));
+                    agent, map("runtimeId", "fake", "version", "1", "model", "m", "runMode", "full", "state", "ready"));
             fixture.mappers.lastOnline.touch(agent);
             ids.add(Long.toString(agent));
         }

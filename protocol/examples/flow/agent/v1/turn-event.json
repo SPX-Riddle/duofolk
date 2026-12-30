@@ -1,9 +1,10 @@
 {
   "type": "turnEvent",
   "data": {
+    "turnType": "chat",
     "conversationId": "4201",
     "turnId": "7001",
-    "kind": "text",
+    "streamType": "text",
     "streamSeq": "1",
     "text": "Working"
   }

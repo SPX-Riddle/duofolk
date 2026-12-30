@@ -1,12 +1,13 @@
 {
   "type": "turn",
   "data": {
+    "turnType": "chat",
     "turnId": "7001",
     "contextKey": "ctx-1",
     "ownerLanguage": "en",
     "conversation": {
       "id": "4201",
-      "kind": "direct"
+      "conversationType": "direct"
     },
     "trigger": {
       "messageId": "5001",

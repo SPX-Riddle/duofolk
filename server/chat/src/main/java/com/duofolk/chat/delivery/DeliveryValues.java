@@ -36,7 +36,15 @@ final class DeliveryValues {
                 "type",
                 "cancelTurn",
                 "data",
-                map("conversationId", Long.toString(c), "turnId", Long.toString(t), "reason", reason));
+                map(
+                        "turnType",
+                        "chat",
+                        "conversationId",
+                        Long.toString(c),
+                        "turnId",
+                        Long.toString(t),
+                        "reason",
+                        reason));
     }
 
     /** Pushes are best effort and must never see uncommitted state. */

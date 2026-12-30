@@ -31,7 +31,7 @@
         "turnId",
         "agentId",
         "triggerMessageId",
-        "kind",
+        "streamType",
         "streamSeq",
         "operation",
         "text"
@@ -53,7 +53,7 @@
           "type": "string",
           "pattern": "^[0-9]+$"
         },
-        "kind": {
+        "streamType": {
           "enum": [
             "reply",
             "thinking"
@@ -71,8 +71,34 @@
         },
         "text": {
           "type": "string"
+        },
+        "reset": {
+          "type": "boolean"
+        },
+        "kind": false
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "streamType": {
+                "const": "reply"
+              }
+            },
+            "required": [
+              "streamType"
+            ]
+          },
+          "then": {},
+          "else": {
+            "not": {
+              "required": [
+                "reset"
+              ]
+            }
+          }
         }
-      }
+      ]
     }
   }
 }

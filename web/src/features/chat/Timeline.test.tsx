@@ -59,7 +59,7 @@ it('a streaming fragment appends text without copying the messages or resorting 
       turnId: '20',
       agentId: '3',
       triggerMessageId: '14',
-      kind: 'reply',
+      streamType: 'reply',
       operation: 'append',
       streamSeq,
       text,

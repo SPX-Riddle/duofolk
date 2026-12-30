@@ -31,7 +31,7 @@ func (d *probeDriver) OpenSession(_ context.Context, _, mode string) (driver.Ses
 		return nil, d.openErr
 	}
 	if d.modes != nil && !slices.Contains(d.modes, mode) {
-		return nil, protocol.Fail("UNSUPPORTED_RUNTIME", "the runtime has no tested setting for this run mode")
+		return nil, errors.Join(protocol.Fail("UNSUPPORTED_RUNTIME", "the runtime has no tested setting for this run mode"), driver.ErrModeUnsupported)
 	}
 	d.mode = mode
 	return d, nil
@@ -86,6 +86,8 @@ func TestPreflightKeepsOtherSessionErrors(t *testing.T) {
 	for _, failure := range []error{
 		protocol.Fail("RUNTIME_NOT_LOGGED_IN", "log in"),
 		errors.New("ACP runtime is not started"),
+		// A restricted setting that exists but failed to apply is not a missing mode.
+		protocol.Fail("UNSUPPORTED_RUNTIME", "the permission policy could not be applied"),
 	} {
 		d := &probeDriver{openErr: failure}
 		if _, err := probeRuntime(context.Background(), d, "kimi", true); err != failure || d.invoked ||

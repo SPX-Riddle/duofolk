@@ -335,7 +335,7 @@ public class DeliveryWorker implements ConversationTurns.Listener {
     void opened(long agent, String connection, List<AgentConnectionLifecycle.TurnRef> reported) {
         var held = new HashSet<String>();
         for (var ref : reported) {
-            held.add(TurnRoutes.Route.key(agent, ref.conversationId(), ref.turnId()));
+            held.add(activeKey(agent, ref));
         }
         for (var key : turns.inFlight(agent)) {
             long c = key.getConversationId();
@@ -383,7 +383,7 @@ public class DeliveryWorker implements ConversationTurns.Listener {
     void heartbeat(long agent, String connection, List<AgentConnectionLifecycle.TurnRef> reported) {
         var keys = new HashSet<String>();
         for (var ref : reported) {
-            keys.add(TurnRoutes.Route.key(agent, ref.conversationId(), ref.turnId()));
+            keys.add(activeKey(agent, ref));
         }
         Instant before = clock.instant().minusSeconds(RECONCILE_GRACE_SECONDS);
         boolean released = false;
@@ -405,6 +405,13 @@ public class DeliveryWorker implements ConversationTurns.Listener {
         if (released) {
             send(agent, connection);
         }
+    }
+
+    private static String activeKey(long agent, AgentConnectionLifecycle.TurnRef ref) {
+        if ("chat".equals(ref.turnType())) {
+            return TurnRoutes.Route.key(agent, ref.conversationId(), ref.turnId());
+        }
+        return "event:" + agent + ":" + ref.turnId();
     }
 
     /**
@@ -445,7 +452,13 @@ public class DeliveryWorker implements ConversationTurns.Listener {
 
     /** Live events: memory only. The final turnResult is authoritative. */
     void event(long agent, String connection, Map<String, Object> data) {
-        String kind = TurnResults.string(data, "kind");
+        if (data.containsKey("kind")) {
+            throw fail("INVALID_MESSAGE");
+        }
+        if (!"chat".equals(TurnResults.string(data, "turnType"))) {
+            throw fail("INVALID_MESSAGE");
+        }
+        String kind = TurnResults.string(data, "streamType");
         if (!Set.of("text", "thinking", "tool").contains(kind)) {
             throw fail("INVALID_MESSAGE");
         }
@@ -456,6 +469,14 @@ public class DeliveryWorker implements ConversationTurns.Listener {
         if (text.codePointCount(0, text.length()) > 16000) {
             throw fail("MESSAGE_TOO_LONG");
         }
+        Object resetValue = data.get("reset");
+        if (data.containsKey("reset") && !(resetValue instanceof Boolean)) {
+            throw fail("INVALID_MESSAGE");
+        }
+        if (!"text".equals(kind) && data.containsKey("reset")) {
+            throw fail("INVALID_MESSAGE");
+        }
+        boolean reset = Boolean.TRUE.equals(resetValue);
         var route = routes.get(agent, c, t);
         if (route == null) {
             remember(agent, connection, c, t);
@@ -484,12 +505,12 @@ public class DeliveryWorker implements ConversationTurns.Listener {
                                 Long.toString(agent),
                                 "triggerMessageId",
                                 Long.toString(route.trigger()),
-                                "kind",
+                                "streamType",
                                 visible,
                                 "streamSeq",
                                 seq,
                                 "operation",
-                                "append",
+                                reset ? "replace" : "append",
                                 "text",
                                 text)));
     }

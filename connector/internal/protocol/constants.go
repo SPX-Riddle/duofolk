@@ -3,7 +3,7 @@
 package protocol
 
 // Version is the protocol version the connector speaks.
-const Version = "0.0.4"
+const Version = "0.0.5"
 
 // Product is the product name.
 const Product = "duofolk"

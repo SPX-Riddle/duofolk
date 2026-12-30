@@ -23,13 +23,17 @@
     "data": {
       "type": "object",
       "required": [
+        "turnType",
         "turnId",
-        "contextKey",
-        "conversation",
-        "trigger",
         "prompt"
       ],
       "properties": {
+        "turnType": {
+          "enum": [
+            "chat",
+            "event"
+          ]
+        },
         "turnId": {
           "type": "string",
           "pattern": "^[0-9]+$"
@@ -48,20 +52,21 @@
           "type": "object",
           "required": [
             "id",
-            "kind"
+            "conversationType"
           ],
           "properties": {
             "id": {
               "type": "string",
               "pattern": "^[0-9]+$"
             },
-            "kind": {
+            "conversationType": {
               "enum": [
                 "direct",
                 "group",
                 "system"
               ]
-            }
+            },
+            "kind": false
           }
         },
         "trigger": {
@@ -94,10 +99,7 @@
         "prompt": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
-          "required": [
-            "version",
-            "message"
-          ],
+          "required": [],
           "properties": {
             "version": {
               "type": "string"
@@ -159,7 +161,113 @@
           },
           "maxItems": 6
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "turnType": {
+                "const": "chat"
+              }
+            },
+            "required": [
+              "turnType"
+            ]
+          },
+          "then": {
+            "required": [
+              "contextKey",
+              "conversation",
+              "trigger"
+            ],
+            "properties": {
+              "prompt": {
+                "required": [
+                  "version",
+                  "message"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "turnType": {
+                "const": "event"
+              }
+            },
+            "required": [
+              "turnType"
+            ]
+          },
+          "then": {
+            "required": [
+              "contextKey",
+              "event"
+            ],
+            "properties": {
+              "event": {
+                "type": "object",
+                "required": [
+                  "type"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string"
+                  },
+                  "deadline": {
+                    "$ref": "../../common/timestamp.schema.json"
+                  }
+                },
+                "additionalProperties": false
+              },
+              "prompt": {
+                "type": "object",
+                "required": [
+                  "message"
+                ],
+                "properties": {
+                  "version": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "conversation"
+                  ]
+                },
+                {
+                  "required": [
+                    "trigger"
+                  ]
+                },
+                {
+                  "required": [
+                    "attachments"
+                  ]
+                },
+                {
+                  "properties": {
+                    "prompt": {
+                      "required": [
+                        "messageWithHistory"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
     }
   }
 }

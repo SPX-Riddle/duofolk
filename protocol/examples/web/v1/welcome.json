@@ -1,7 +1,7 @@
 {
   "type": "welcome",
   "data": {
-    "protocol": "0.0.4",
+    "protocol": "0.0.5",
     "connectionId": "web-1",
     "features": [
       "message.send",
@@ -15,6 +15,7 @@
       "maxAttachments": 5,
       "maxFullTextAttachments": 1,
       "maxFileBytes": 20971520,
+      "maxTotalAttachmentBytes": 125829120,
       "webSyncIntervalSeconds": 30
     },
     "time": {

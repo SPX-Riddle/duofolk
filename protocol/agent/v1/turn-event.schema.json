@@ -23,13 +23,17 @@
     "data": {
       "type": "object",
       "required": [
-        "conversationId",
+        "turnType",
         "turnId",
-        "kind",
+        "conversationId",
+        "streamType",
         "streamSeq",
         "text"
       ],
       "properties": {
+        "turnType": {
+          "const": "chat"
+        },
         "conversationId": {
           "type": "string",
           "pattern": "^[0-9]+$"
@@ -38,7 +42,7 @@
           "type": "string",
           "pattern": "^[0-9]+$"
         },
-        "kind": {
+        "streamType": {
           "enum": [
             "text",
             "thinking",
@@ -51,8 +55,34 @@
         },
         "text": {
           "type": "string"
+        },
+        "reset": {
+          "type": "boolean"
+        },
+        "kind": false
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "streamType": {
+                "const": "text"
+              }
+            },
+            "required": [
+              "streamType"
+            ]
+          },
+          "then": {},
+          "else": {
+            "not": {
+              "required": [
+                "reset"
+              ]
+            }
+          }
         }
-      }
+      ]
     }
   }
 }

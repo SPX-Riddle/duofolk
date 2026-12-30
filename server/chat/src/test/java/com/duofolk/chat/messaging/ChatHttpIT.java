@@ -425,7 +425,10 @@ class ChatHttpIT {
                 assertEquals(conversation, turn.at("/data/conversation/id").asText());
                 agent.sendText(
                                 json.writeValueAsString(Map.of(
-                                        "type", "ack", "data", Map.of("conversationId", conversation, "turnId", id))),
+                                        "type",
+                                        "ack",
+                                        "data",
+                                        Map.of("turnType", "chat", "conversationId", conversation, "turnId", id))),
                                 true)
                         .join();
                 agent.sendText(
@@ -434,11 +437,13 @@ class ChatHttpIT {
                                         "turnEvent",
                                         "data",
                                         Map.of(
+                                                "turnType",
+                                                "chat",
                                                 "conversationId",
                                                 conversation,
                                                 "turnId",
                                                 id,
-                                                "kind",
+                                                "streamType",
                                                 "text",
                                                 "streamSeq",
                                                 "1",
@@ -456,6 +461,8 @@ class ChatHttpIT {
                         "result-1",
                         "data",
                         Map.of(
+                                "turnType",
+                                "chat",
                                 "conversationId",
                                 conversation,
                                 "turnId",
@@ -487,7 +494,16 @@ class ChatHttpIT {
                                 null,
                                 1));
                 var runtime = Map.of(
-                        "kind", "fake", "version", "1", "runMode", "full", "state", "ready", "model", "fake-model");
+                        "runtimeId",
+                        "fake",
+                        "version",
+                        "1",
+                        "runMode",
+                        "full",
+                        "state",
+                        "ready",
+                        "model",
+                        "fake-model");
                 agent.sendText(json.writeValueAsString(Map.of("type", "runtimeStatus", "data", runtime)), true)
                         .join();
                 // A following request/response fences preceding frames on this same socket.
@@ -500,6 +516,14 @@ class ChatHttpIT {
                         json.readTree(runtimes.body())
                                 .at("/data/0/runtimeStatus/model")
                                 .asText());
+                assertEquals(
+                        "fake",
+                        json.readTree(runtimes.body())
+                                .at("/data/0/runtimeStatus/kind")
+                                .asText());
+                assertTrue(json.readTree(runtimes.body())
+                        .at("/data/0/runtimeStatus/runtimeId")
+                        .isMissingNode());
                 assertEquals(
                         0,
                         json.readTree(call(base, "GET", "/api/v1/agent-runtimes?agentIds=3", null, 2)

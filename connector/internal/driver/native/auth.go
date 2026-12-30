@@ -71,7 +71,8 @@ func piLogin(ctx context.Context, o Options) (string, error) {
 				Success           bool
 				Data              struct{ Model struct{ ID, Provider string } }
 			}
-			if json.Unmarshal(raw, &state) != nil || state.Command != "get_state" {
+			// Only the answer to this request counts, as in waitReady.
+			if json.Unmarshal(raw, &state) != nil || state.Command != "get_state" || state.ID != "duofolk-auth" {
 				continue
 			}
 			model := state.Data.Model

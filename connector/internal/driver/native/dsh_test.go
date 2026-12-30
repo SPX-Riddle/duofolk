@@ -38,6 +38,8 @@ type acpReplay struct {
 	// session replaces the result of session/new; params records the parameters of each call.
 	session any
 	params  []any
+	// updates are sent as session/update before the chunks.
+	updates []map[string]any
 }
 
 func (r *acpReplay) Call(ctx context.Context, method string, params, response any) error {
@@ -80,6 +82,10 @@ func (r *acpReplay) Call(ctx context.Context, method string, params, response an
 		if r.promptErr != nil {
 			return r.promptErr
 		}
+		for _, update := range r.updates {
+			data, _ := json.Marshal(map[string]any{"sessionId": params.(map[string]any)["sessionId"], "update": update})
+			r.handler(rpc.Message{Method: "session/update", Params: data})
+		}
 		for i, chunk := range r.chunks {
 			update := map[string]any{"sessionUpdate": "agent_message_chunk", "content": map[string]string{"type": "text", "text": chunk}}
 			if i < len(r.chunkIDs) && r.chunkIDs[i] != "" {
@@ -102,7 +108,7 @@ func (r *acpReplay) Call(ctx context.Context, method string, params, response an
 	return json.Unmarshal(data, response)
 }
 
-func TestACPTextActivityIsPrivateUntilCompletionAndOversizeFails(t *testing.T) {
+func TestACPTextStreamsAndOversizeFails(t *testing.T) {
 	for _, oversized := range []bool{false, true} {
 		sessions, _ := savedSessions(t)
 		r := &acpReplay{chunks: []string{"private draft"}}
@@ -124,10 +130,16 @@ func TestACPTextActivityIsPrivateUntilCompletionAndOversizeFails(t *testing.T) {
 			t.Fatal(out, err)
 		}
 		close(events)
+		preview := ""
 		for event := range events {
-			if event.Kind != driver.Working || event.Text != "" {
-				t.Fatal("unclassified text was published", event.Kind)
+			if event.Kind != driver.Text || event.Replace {
+				t.Fatal("a reply chunk must stream as text", event.Kind)
 			}
+			preview += event.Text
+		}
+		// The chunk over the limit is not streamed either.
+		if want := map[bool]string{false: "private draft", true: r.chunks[0]}[oversized]; preview != want {
+			t.Fatal("streamed text differs from the reply", len(preview))
 		}
 	}
 }

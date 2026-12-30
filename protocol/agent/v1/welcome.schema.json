@@ -55,6 +55,7 @@
             "maxAttachments",
             "maxFullTextAttachments",
             "maxFileBytes",
+            "maxTotalAttachmentBytes",
             "webSyncIntervalSeconds",
             "turnIdleTimeoutSeconds"
           ],
@@ -91,6 +92,11 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 20971520
+            },
+            "maxTotalAttachmentBytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 125829120
             },
             "webSyncIntervalSeconds": {
               "type": "integer",

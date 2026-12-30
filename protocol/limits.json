@@ -1,5 +1,5 @@
 {
-  "version": "0.0.4",
+  "version": "0.0.5",
   "frame": {
     "maxBytes": 1048576
   },
@@ -7,7 +7,8 @@
     "maxTextCodePoints": 16000,
     "maxAttachments": 5,
     "maxFullTextAttachments": 1,
-    "maxFileBytes": 20971520
+    "maxFileBytes": 20971520,
+    "maxTotalAttachmentBytes": 125829120
   },
   "turn": {
     "offlineGraceSeconds": 600,

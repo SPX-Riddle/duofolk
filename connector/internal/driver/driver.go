@@ -1,7 +1,10 @@
 // Package driver defines what the engine needs from an Agent runtime.
 package driver
 
-import "context"
+import (
+	"context"
+	"errors"
+)
 
 // EventKind tells what an Event reports.
 type EventKind string
@@ -86,6 +89,17 @@ type Driver interface {
 	OpenSession(ctx context.Context, key, mode string) (Session, error)
 	Discard(string) error
 	Stop(context.Context) error
+}
+
+// ErrModeUnsupported marks an OpenSession failure because the runtime has no tested setting for
+// the run mode at all. A setting or policy that failed to apply is a different failure: it does
+// not carry this error, so a caller never falls back to a wider mode because of it.
+var ErrModeUnsupported = errors.New("run mode unsupported by the runtime")
+
+// Detailer exposes a non-fatal runtime degradation that should be shown in
+// runtimeStatus while the driver remains usable.
+type Detailer interface {
+	RuntimeDetail() string
 }
 
 // Session runs the turns of one context in the runtime.

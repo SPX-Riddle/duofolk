@@ -31,6 +31,10 @@ type Codex struct {
 	// is replaced at the next Start that finds no turn in Run, so a running turn is not cut off.
 	stale   bool
 	running atomic.Int32
+	// starting and opening run outside mu; see flight.
+	starting   *flight[driver.Info]
+	opening    map[string]*flight[*codexSession]
+	generation int
 }
 type codexRPC interface {
 	Call(context.Context, string, any, any) error
@@ -50,32 +54,79 @@ type codexSession struct {
 	started bool
 }
 
-// Start starts the app server and returns the runtime version.
+// Start starts the app server and returns the runtime version. Concurrent turns share one start,
+// and each stops waiting for it at its own deadline.
 func (c *Codex) Start(ctx context.Context) (driver.Info, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.client != nil {
-		select {
-		case <-c.client.Done():
-		default:
-			// Until the turns of the old configuration finish, new turns join that app server.
-			if !c.stale || c.running.Load() > 0 {
-				return c.info, nil
-			}
-			_ = c.client.Close()
+	lifecycle := -1
+	for {
+		c.mu.Lock()
+		if err := lifecycleOf(&lifecycle, c.generation); err != nil {
+			c.mu.Unlock()
+			return driver.Info{}, err
 		}
-		c.client = nil
-		c.live = nil
+		if c.client != nil {
+			select {
+			case <-c.client.Done():
+			default:
+				// Until the turns of the old configuration finish, new turns join that app server.
+				if !c.stale || c.running.Load() > 0 {
+					info := c.info
+					c.mu.Unlock()
+					return info, nil
+				}
+			}
+		}
+		call := c.starting
+		if call == nil {
+			call = newFlight[driver.Info]()
+			c.starting = call
+			old := c.client
+			c.client, c.live, c.stale = nil, nil, false
+			opts, generation := c.Options, c.generation
+			launch, done := detach(ctx)
+			go func() {
+				defer done()
+				if old != nil {
+					_ = old.Close()
+				}
+				client, info, err := c.launch(launch, opts)
+				c.mu.Lock()
+				// Stop drops the start in progress; a later Start may already run its own.
+				if c.starting == call {
+					c.starting = nil
+				}
+				// A start that a Stop overtook reports the Stop, whatever else ended it.
+				if c.generation != generation {
+					info, err = driver.Info{}, errStopped
+				} else if err == nil {
+					c.client, c.info = client, info
+					c.stale = c.Agent != opts.Agent
+					client = nil
+				}
+				c.mu.Unlock()
+				if client != nil {
+					_ = client.Close()
+				}
+				call.finish(launch, info, err)
+			}()
+		}
+		c.mu.Unlock()
+		info, retry, err := call.wait(ctx)
+		if !retry {
+			return info, err
+		}
 	}
-	c.stale = false
-	version, err := probeVersion(ctx, "codex", c.Agent.Executable)
+}
+
+func (c *Codex) launch(ctx context.Context, o Options) (codexRPC, driver.Info, error) {
+	version, err := probeVersion(ctx, "codex", o.Agent.Executable)
 	if err != nil {
-		return driver.Info{}, err
+		return nil, driver.Info{}, err
 	}
 	// The runtime process outlives Start; Stop closes it.
-	p, err := c.start(context.Background(), []string{"app-server"}, c.Environment)
+	p, err := o.start(context.Background(), []string{"app-server"}, o.Environment)
 	if err != nil {
-		return driver.Info{}, err
+		return nil, driver.Info{}, err
 	}
 	client := rpc.New(p, false)
 	client.SetRequests(func(m rpc.Message) {
@@ -108,31 +159,92 @@ func (c *Codex) Start(ctx context.Context) (driver.Info, error) {
 	}
 	if err = client.Call(ctx, "initialize", initialize, nil); err != nil {
 		_ = client.Close()
-		return driver.Info{}, err
+		return nil, driver.Info{}, err
 	}
 	_ = client.Notify("initialized", map[string]any{})
 	if err = codexLogin(ctx, client); err != nil {
 		_ = client.Close()
-		return driver.Info{}, err
+		return nil, driver.Info{}, err
 	}
-	c.client = client
-	c.info = driver.Info{Version: version, LoggedIn: true}
-	return c.info, nil
+	return client, driver.Info{Version: version, LoggedIn: true}, nil
 }
 
 // OpenSession returns the thread for key: the live one when it still matches, else a new or resumed one.
+// Threads of different keys open at the same time; a second open of the same key waits for the first.
 func (c *Codex) OpenSession(ctx context.Context, key, mode string) (driver.Session, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.client == nil {
-		return nil, fmt.Errorf("codex is not started")
+	lifecycle := -1
+	for {
+		c.mu.Lock()
+		if err := lifecycleOf(&lifecycle, c.generation); err != nil {
+			c.mu.Unlock()
+			return nil, err
+		}
+		client := c.client
+		if client == nil {
+			c.mu.Unlock()
+			return nil, fmt.Errorf("codex is not started")
+		}
+		if s := c.live[key]; s != nil && s.client == client && s.mode == mode {
+			c.mu.Unlock()
+			return s, nil
+		}
+		call := c.opening[key]
+		if call == nil {
+			call = newFlight[*codexSession]()
+			if c.opening == nil {
+				c.opening = map[string]*flight[*codexSession]{}
+			}
+			c.opening[key] = call
+			opts, lifecycle := c.Options, c.generation
+			// Generation takes only the mapping's generation lock, never one held during a write.
+			generation := opts.Sessions.Generation(key)
+			open, done := detach(ctx)
+			go func() {
+				defer done()
+				s, err := c.openThread(open, opts, client, key, mode, generation)
+				c.mu.Lock()
+				// Stop and Discard remove the open, so an open that is no longer current changes nothing.
+				current := c.opening[key] == call
+				if current {
+					delete(c.opening, key)
+				}
+				// A stopped lifecycle wins over any other end: its waiters must not open again in the next one.
+				switch {
+				case c.generation != lifecycle:
+					err = errStopped
+				case err != nil:
+				case !current:
+					err = errDiscarded
+				}
+				if err == nil && s.client == c.client {
+					c.sessions.Store(s.id, s)
+					c.info.Model = s.model
+					if c.live == nil {
+						c.live = map[string]*codexSession{}
+					}
+					c.live[key] = s
+				}
+				c.mu.Unlock()
+				call.finish(open, s, err)
+			}()
+		}
+		c.mu.Unlock()
+		s, retry, err := call.wait(ctx)
+		switch {
+		case retry, errors.Is(err, errDiscarded):
+		case err != nil:
+			return nil, err
+		case s.mode == mode:
+			return s, nil
+		}
 	}
-	if s := c.live[key]; s != nil && s.client == c.client && s.mode == mode {
-		return s, nil
-	}
-	mapping, exists := c.Sessions.Get(key)
+}
+
+// openThread resumes or starts the thread of key. It runs outside c.mu.
+func (c *Codex) openThread(ctx context.Context, o Options, client codexRPC, key, mode string, generation store.Generation) (*codexSession, error) {
+	mapping, exists := o.Sessions.Get(key)
 	params := map[string]any{
-		"cwd":            c.Agent.Workdir,
+		"cwd":            o.Agent.Workdir,
 		"approvalPolicy": "never",
 		"sandbox":        "danger-full-access",
 	}
@@ -151,11 +263,11 @@ func (c *Codex) OpenSession(ctx context.Context, key, mode string) (driver.Sessi
 		method = "thread/resume"
 		params["threadId"] = mapping.ID
 	}
-	err := c.client.Call(ctx, method, params, &response)
+	err := client.Call(ctx, method, params, &response)
 	if method == "thread/resume" && RuntimeRejected(err) {
 		delete(params, "threadId")
 		method = "thread/start"
-		err = c.client.Call(ctx, "thread/start", params, &response)
+		err = client.Call(ctx, "thread/start", params, &response)
 	}
 	if err != nil {
 		return nil, err
@@ -163,46 +275,48 @@ func (c *Codex) OpenSession(ctx context.Context, key, mode string) (driver.Sessi
 	if response.Thread.ID == "" {
 		return nil, protocol.Fail("RUNTIME_CRASHED", "codex returned no thread ID")
 	}
-	if err = c.Sessions.Put(key, store.Mapping{ID: response.Thread.ID}); err != nil {
+	stored, err := o.Sessions.PutIf(key, store.Mapping{ID: response.Thread.ID}, generation)
+	if err != nil {
 		return nil, err
 	}
-	c.info.Model = response.Model
-	session := &codexSession{
+	if !stored {
+		return nil, errDiscarded
+	}
+	return &codexSession{
 		owner:   c,
-		client:  c.client,
+		client:  client,
 		id:      response.Thread.ID,
 		key:     key,
 		mode:    mode,
 		model:   response.Model,
 		denied:  make(chan struct{}, 1),
 		started: method == "thread/resume",
-	}
-	c.sessions.Store(session.id, session)
-	if c.live == nil {
-		c.live = map[string]*codexSession{}
-	}
-	c.live[key] = session
-	return session, nil
+	}, nil
 }
 
-// Stop closes the app server.
+// Stop closes the app server. A start or an open still in progress is thrown away when it
+// finishes, and a turn waiting for it gets no thread; the stored mappings stay for the next start.
 func (c *Codex) Stop(context.Context) error {
 	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.client == nil {
+	c.generation++
+	client := c.client
+	c.client, c.live, c.stale = nil, nil, false
+	c.starting, c.opening = nil, nil
+	c.mu.Unlock()
+	if c.Sessions != nil {
+		c.Sessions.Invalidate()
+	}
+	if client == nil {
 		return nil
 	}
-	err := c.client.Close()
-	c.client = nil
-	c.live = nil
-	c.stale = false
-	return err
+	return client.Close()
 }
 
 // Discard drops the thread of key. The app server keeps running the Agent's other threads.
 func (c *Codex) Discard(key string) error {
 	c.mu.Lock()
 	delete(c.live, key)
+	delete(c.opening, key)
 	c.mu.Unlock()
 	return c.Sessions.Delete(key)
 }
@@ -292,6 +406,17 @@ func (s *codexSession) run(ctx context.Context, input driver.Input, events chan<
 	turnTools := map[string]bool{}
 	last := ""
 	final := ""
+	// Final answer text streams as it comes. Another answer item or a tool after it retires the
+	// earlier one, so the preview ends as the reply: the last final answer. See draft.
+	var reply draft
+	replyItem := ""
+	answer := func(item, text string) {
+		if replyItem != "" && item != replyItem {
+			_ = reply.retire(ctx, events)
+		}
+		replyItem = item
+		reply.add(ctx, events, text)
+	}
 	var denialDeadline <-chan time.Time
 	var denialTimer *time.Timer
 	defer func() {
@@ -337,6 +462,9 @@ func (s *codexSession) run(ctx context.Context, input driver.Input, events chan<
 			case "item/started":
 				phases[p.Item.ID] = p.Item.Phase
 				if toolItem(p.Item.Type) {
+					// The messages before a tool are not the reply; only a message after it can be.
+					_ = reply.retire(ctx, events)
+					replyItem, final, last = "", "", ""
 					tools[p.Item.ID] = true
 					turnTools[p.Item.ID] = true
 					emit(ctx, events, driver.Event{Kind: driver.Tool, Phase: driver.ToolStart})
@@ -351,7 +479,7 @@ func (s *codexSession) run(ctx context.Context, input driver.Input, events chan<
 				}
 				switch phases[p.ItemID] {
 				case "final_answer":
-					emit(ctx, events, driver.Event{Kind: driver.Text, Text: p.Delta})
+					answer(p.ItemID, p.Delta)
 				case "commentary":
 					emit(ctx, events, driver.Event{Kind: driver.Reasoning, Text: p.Delta})
 				case "":
@@ -360,13 +488,18 @@ func (s *codexSession) run(ctx context.Context, input driver.Input, events chan<
 			case "item/reasoning/textDelta", "item/reasoning/summaryTextDelta":
 				emit(ctx, events, driver.Event{Kind: driver.Reasoning, Text: p.Delta})
 			case "item/completed":
+				// The phase may come with the start, with the completion or, from older versions, never.
+				phase := p.Item.Phase
+				if phase == "" {
+					phase = phases[p.Item.ID]
+				}
 				delete(bufferBytes, p.Item.ID)
 				delete(phases, p.Item.ID)
 				if text, ok := unclassified[p.Item.ID]; ok {
 					delete(unclassified, p.Item.ID)
-					switch p.Item.Phase {
+					switch phase {
 					case "final_answer":
-						emit(ctx, events, driver.Event{Kind: driver.Text, Text: text})
+						answer(p.Item.ID, text)
 					case "commentary":
 						emit(ctx, events, driver.Event{Kind: driver.Reasoning, Text: text})
 					}
@@ -375,10 +508,14 @@ func (s *codexSession) run(ctx context.Context, input driver.Input, events chan<
 					delete(tools, p.Item.ID)
 					emit(ctx, events, driver.Event{Kind: driver.Tool, Phase: driver.ToolEnd})
 				}
+				// Commentary is reasoning only. A message without any phase is kept as a fallback
+				// reply for versions that do not mark their final answer.
 				if p.Item.Type == "agentMessage" {
-					last = p.Item.Text
-					if p.Item.Phase == "final_answer" {
+					switch phase {
+					case "final_answer":
 						final = p.Item.Text
+					case "":
+						last = p.Item.Text
 					}
 				}
 			case "turn/completed":

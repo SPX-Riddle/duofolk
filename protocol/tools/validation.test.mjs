@@ -252,6 +252,24 @@ test('agent turns carry no delivery sequence or per-turn limits and are acknowle
   invalid('agent/v1/ping', ping, { strict: false });
 });
 
+test('receivers reject a retired kind next to its replacement but keep accepting unknown fields', () => {
+  const cases = [
+    ['agent/v1/hello', v => v.data.runtime, 'codex'],
+    ['agent/v1/runtime-status', v => v.data, 'codex'],
+    ['agent/v1/turn', v => v.data.conversation, 'direct'],
+    ['agent/v1/turn-event', v => v.data, 'text'],
+    ['web/v1/turn-stream', v => v.data, 'reply'],
+  ];
+  for (const [name, target, kind] of cases) {
+    const extended = example(name);
+    target(extended).futureField = true;
+    valid(name, extended, { strict: false });
+    const mixed = example(name);
+    target(mixed).kind = kind;
+    invalid(name, mixed, { strict: false });
+  }
+});
+
 test('agent results have four outcomes and only replied carries a reply', () => {
   const value = example('agent/v1/turn-result');
   for (const outcome of ['noReply', 'cancelled']) {

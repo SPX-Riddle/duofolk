@@ -21,11 +21,21 @@ func TestMain(m *testing.M) {
 		piSessionFixture()
 		os.Exit(0)
 	}
+	if os.Getenv("DUOFOLK_VERSION_FIXTURE") != "" {
+		versionFixture()
+	}
+	if os.Getenv("DUOFOLK_CLAUDE_AUTH_FIXTURE") != "" {
+		claudeAuthFixture()
+	}
 	os.Exit(m.Run())
 }
 
 func piSessionFixture() {
 	id, behavior := "", os.Getenv("DUOFOLK_PI_FIXTURE_BEHAVIOR")
+	if len(os.Args) > 2 && os.Args[1] == "auth" && os.Args[2] == "check" {
+		_, _ = os.Stdout.WriteString(`{"status":"ready"}` + "\n")
+		return
+	}
 	for i := 1; i+1 < len(os.Args); i++ {
 		switch os.Args[i] {
 		case "--session-id":
@@ -48,14 +58,25 @@ func piSessionFixture() {
 			if behavior == "wait-until-cancelled" {
 				continue
 			}
+			// Readiness waits until the test creates the gate file, so the open succeeds late.
+			for gate := os.Getenv("DUOFOLK_PI_READY_GATE"); gate != ""; time.Sleep(5 * time.Millisecond) {
+				if _, err := os.Stat(gate); err == nil {
+					break
+				}
+			}
 			// An unrelated response must not be mistaken for readiness.
 			_ = writer.Encode(map[string]any{"type": "response", "id": "unrelated", "command": "get_state", "success": false})
 			stateID := id
 			if behavior == "wrong-session" {
 				stateID = "different-session"
 			}
+			// The model is what the login check looks for; a logged-out pi reports none.
+			state := map[string]any{"sessionId": stateID, "model": map[string]string{"id": "fixture-model", "provider": "fixture"}}
+			if behavior == "logged-out" {
+				delete(state, "model")
+			}
 			_ = writer.Encode(map[string]any{"type": "response", "id": request.ID, "command": "get_state",
-				"success": behavior != "reject-ready", "data": map[string]string{"sessionId": stateID}})
+				"success": behavior != "reject-ready", "data": state})
 		case "prompt":
 			if request.Message == "hold" {
 				continue // the turn runs until abort

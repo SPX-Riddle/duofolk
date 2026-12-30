@@ -1,6 +1,6 @@
 # duofolk protocol
 
-Version `0.0.4` is the current pre-release protocol for the `/ws/agent/v1` and `/ws/web/v1` channels. Peers must use exactly the same protocol version. Before the first public release, each incompatible change increments the last component (`0.0.3` to `0.0.4`); additive changes keep the version. The first public release will use `1.0.0`. The protocol version is independent of the product release version that connector, server and web share.
+Version `0.0.5` is the current pre-release protocol for the `/ws/agent/v1` and `/ws/web/v1` channels. Peers must use exactly the same protocol version. Before the first public release, each incompatible change increments the last component; additive changes keep the version. The first public release will use `1.0.0`. The protocol version is independent of the product release version that connector, server and web share.
 
 Every frame is one UTF-8 JSON object. IDs and sequence numbers are decimal strings; machine timestamps are UTC `yyyy-MM-dd HH:mm:ss` with no `T`, `Z`, milliseconds, or offset. Unknown fields and message types are ignored by receivers; the validator is stricter for checked examples so spelling mistakes are caught.
 
@@ -12,6 +12,10 @@ WebSocket close codes: `4000` protocol error, `4001` invalid ticket, `4002` repl
 
 ## Change log
 
+- `0.0.5` (2026-12-23): Agent turns identify `chat` or `event` explicitly;
+  event turns have no conversation or message history, turn references are
+  scoped by type, runtime and stream fields use explicit names, and text streams
+  may reset their preview.
 - `0.0.4`, added 2026-11-26 without a version change: a direct conversation's
   `peer` carries `status` when the peer is banned or deactivated, and a
   deactivated peer makes the conversation `readOnly`. Sending to it fails with

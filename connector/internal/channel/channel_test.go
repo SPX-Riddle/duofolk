@@ -96,7 +96,10 @@ func TestPrefixDeliveryAndPermanentClose(t *testing.T) {
 func TestHelloAndPingReportActiveTurns(t *testing.T) {
 	s := testserver.New("")
 	defer s.Close()
-	h := &handler{active: []protocol.Locator{{ConversationID: "4201", TurnID: "7001"}}}
+	h := &handler{active: []protocol.Locator{
+		{TurnType: "chat", ConversationID: "4201", TurnID: "7001"},
+		{TurnType: "event", TurnID: "7001"},
+	}}
 	_, _, cancel := start(t, s, h, 20*time.Millisecond)
 	defer cancel()
 	p := next(t, s)
@@ -105,7 +108,9 @@ func TestHelloAndPingReportActiveTurns(t *testing.T) {
 		ActiveTurns []protocol.Locator `json:"activeTurns"`
 		LastSeq     *string            `json:"lastSeq"`
 	}](p.Hello)
-	if len(hello.ActiveTurns) != 1 || hello.ActiveTurns[0].TurnID != "7001" || hello.LastSeq != nil {
+	if len(hello.ActiveTurns) != 2 || hello.ActiveTurns[0].TurnType != "chat" ||
+		hello.ActiveTurns[1].TurnType != "event" || hello.ActiveTurns[1].ConversationID != "" ||
+		hello.ActiveTurns[0].TurnID != hello.ActiveTurns[1].TurnID || hello.LastSeq != nil {
 		t.Fatal(hello)
 	}
 	select {
@@ -113,7 +118,7 @@ func TestHelloAndPingReportActiveTurns(t *testing.T) {
 		v, _ := protocol.Decode[struct {
 			ActiveTurns []protocol.Locator `json:"activeTurns"`
 		}](ping)
-		if len(v.ActiveTurns) != 1 || v.ActiveTurns[0].ConversationID != "4201" {
+		if len(v.ActiveTurns) != 2 || v.ActiveTurns[0] != hello.ActiveTurns[0] || v.ActiveTurns[1] != hello.ActiveTurns[1] {
 			t.Fatal(v)
 		}
 	case <-time.After(3 * time.Second):
@@ -163,5 +168,31 @@ func TestStableConnectionResetsBackoff(t *testing.T) {
 		if got := <-attempts; got != 0 {
 			t.Fatal("stable connection", want, "kept backoff attempt", got)
 		}
+	}
+}
+
+// hello carries the update setting and the installed skill, read again for every connection.
+func TestHelloCarriesClientMetadata(t *testing.T) {
+	s := testserver.New("")
+	defer s.Close()
+	c := New(API{BaseURL: s.BaseURL(), Token: "dfa_test"}, "codex", "")
+	c.Handler = &handler{}
+	c.Backoff = func(int, int) time.Duration { return time.Millisecond }
+	calls := 0
+	c.Metadata = func(info *protocol.ClientInfo) {
+		calls++
+		enabled := false
+		info.AutoUpdate = &enabled
+		info.Skill = &protocol.SkillInfo{Name: "duofolk", ReleasedAtMs: int64(1700000000000 + calls)}
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() { _ = c.Run(ctx) }()
+	hello, _ := protocol.Decode[struct {
+		Client map[string]any `json:"client"`
+	}](next(t, s).Hello)
+	skill, _ := hello.Client["skill"].(map[string]any)
+	if hello.Client["autoUpdate"] != false || skill["name"] != "duofolk" || skill["releasedAtMs"] != float64(1700000000001) {
+		t.Fatal(hello.Client)
 	}
 }
